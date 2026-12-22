@@ -4,6 +4,16 @@ Versiones 0.x mientras el producto no esté lanzado (la 1.0.0 será el lanzamien
 tiene su etiqueta en Git (`git checkout v0.9.0`). Lo que cambia cada día, con más detalle, está en
 [docs/diario.md](docs/diario.md); lo pendiente, en [docs/oportunidades.md](docs/oportunidades.md).
 
+## [0.104.3] · 22/12/2026 · Los trenes dicen de cuándo es su dato y dejan de decir «en directo» si es viejo
+
+**Qué cambia:**
+- En las fichas de parada y estación, en Cerca y en Tus paradas, un tren de Renfe o Euskotren cuyo dato tiene 60 s o más ya no pone «en directo» ni «con retraso». Pone «hace 1 min», «hace 2 min»…, en gris.
+- Con la ficha abierta, esa edad sigue contando aunque no llegue nada nuevo.
+- En la ficha del tren, la puntualidad dice de cuándo es si es vieja, y «Posición GPS de hace N min» avanza con el reloj.
+- Lo que es solo horario sigue poniendo «horario».
+
+**Por qué:** un dato que ya no se renueva no debe presentarse como de ahora (orden #537, punto D).
+
 ## [0.104.2] · 22/12/2026 · La API dice cuánto hace que llegó el dato de cada tren
 
 **Qué cambia:** por ahora nada visible.

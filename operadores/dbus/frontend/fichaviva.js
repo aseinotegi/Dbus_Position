@@ -5,7 +5,7 @@
    caído, móvil bloqueado), cada fila pasa a su hora de reloj, se quita la que ya pasó y una línea dice de cuándo es, como Cerca (#286).
    Con la ficha cerrada o la pestaña oculta no queda nada en marcha: un temporizador como mucho, y solo mientras hay ficha. */
 import { esc, horaReloj } from './util.js';
-import { VIEJO_MS, horaGipuzkoa, falloDe, textosFallo } from './carga.js';
+import { VIEJO_MS, EDAD_VIEJA_S, horaGipuzkoa, falloDe, textosFallo, htmlEdad, textoEdad } from './carga.js';
 
 export const REFRESCO_FICHA_MS = 30000, TIC_FICHA_MS = 5000;
 // Lo que falta ahora para una salida prevista en `en` (ms): lo que dio el servidor al recibirla menos lo que ha pasado desde entonces
@@ -66,6 +66,7 @@ export function pintarReloj(raiz, recibido, ahora, fallo = null) {
       const n = minutosHasta(en, ahora), falta = textoFalta(n), texto = min.firstChild;
       li.dataset.minutos = String(n);
       if (texto?.nodeType === 3 && texto.data !== falta) texto.data = falta;
+      ponerEdad(li, min, ahora);
       ponerAtributo(li.querySelector('.salida-fila'), 'aria-label', etiquetaFila(li, falta));
     }
   }
@@ -81,6 +82,18 @@ export function pintarReloj(raiz, recibido, ahora, fallo = null) {
   const texto = fallo ? `${que}. ${de}.` : `${de}.`;
   if (nota.textContent !== texto) nota.textContent = texto;
   return viejo;
+}
+
+// #537 D: la edad del dato del operador (`data-dato`, el instante en que lo dio) sigue contando entre dos lecturas: con 60 s o más, la
+// etiqueta «en directo» (o «con retraso») pasa a «hace N min»; la lectura siguiente trae la suya
+function ponerEdad(li, min, ahora) {
+  const edad = (ahora - Number(li.dataset.dato)) / 1000, etq = min.querySelector('small.etq');
+  if (!li.dataset.dato || !(edad >= EDAD_VIEJA_S) || !etq || etq.classList.contains('etq-horario')) return;
+  if (etq.classList.contains('etq-edad') && etq.textContent === textoEdad(edad)) return;
+  const caja = (li.ownerDocument || document).createElement('span');
+  caja.innerHTML = htmlEdad(edad);
+  min.insertBefore(caja.firstChild, etq);
+  etq.remove();
 }
 
 // Una ficha viva a la vez. `abrir(raiz, cargar, vigente, cada)`: `cargar` da el HTML de la ficha (el mismo que la abrió); `vigente()` dice
