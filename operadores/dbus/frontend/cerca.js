@@ -4,7 +4,7 @@
    hoja pueda recogerse al tocar fuera (#119) sin tocar esta lógica. */
 import { esc, color, metros, distHaversine, varsPlaca, oido } from './util.js';
 import { GRUPOS, GLIFO, agruparEstaciones } from './paradas.js';
-import { htmlEsqueleto, resumirRonda, crearNotaFallo, falloDe, pasosVigentes, VIEJO_MS } from './carga.js';
+import { htmlEsqueleto, resumirRonda, crearNotaFallo, falloDe, pasosVigentes, VIEJO_MS, esAprox, htmlAprox, oidoAprox } from './carga.js';
 import { lugarValido, origenDe, claveOrigen, pedirDonde, crearUbicacion } from './origen.js';
 import { pasosDeAqui } from './pasosubicacion.js';
 import { EVENTO_AVISO_UBICACION } from './centrar.js';
@@ -98,11 +98,12 @@ export const textoFila = (l, x) => `${l.linea} → ${l.destino}, ${cuandoFila(x)
 export const htmlSalidasCerca = (d, etiquetaSalida, parada = '', max = 4, vacio = t('Nada en las próximas 2 horas'), origen = '') => d.lineas.slice(0, max).map((l) => {
   const x = l.pasos[0];
   const c = l.color || (l.grupo === 'dbus' ? color(l.linea) : GRUPOS[l.grupo]?.color) || '#555';
-  const etiqueta = t(x.viaje ? 'Ver en el mapa, {fila}' : 'Abrir la parada, {fila}', { fila: textoFila(l, x) });
+  const ap = !x.reloj && !x.pasando && esAprox(l.grupo, x.tiempo_real, x.minutos);      // #537: Renfe lejos, «aprox.» (carga.js)
+  const etiqueta = t(x.viaje ? 'Ver en el mapa, {fila}' : 'Abrir la parada, {fila}', { fila: oidoAprox(textoFila(l, x), ap) });
   return `<li class="salida" data-parada="${esc(l.parada || parada)}" data-grupo="${esc(l.grupo)}" data-linea="${esc(l.linea)}" data-operador="${esc(l.operador_id || '')}" data-destino="${esc(l.destino)}" data-viaje="${esc(x.viaje || '')}" data-origen="${esc(origen)}"
           data-hora="${esc(x.hora || '')}" data-minutos="${esc(x.minutos)}" data-pasando="${x.pasando ? 1 : 0}" data-posicion="${x.posicion ? 1 : 0}" data-color="${esc(c)}" style="${esc(varsPlaca(c))}">
           <button type="button" class="salida-fila" aria-label="${esc(etiqueta)}"><span class="num">${esc(l.linea)}</span>
-          <span class="dest">${esc(l.destino)}</span><span class="min${x.tiempo_real ? '' : ' prog'}">${cuandoFila(x)}${etiquetaSalida(x)}</span><span class="chev" aria-hidden="true">›</span></button></li>`;
+          <span class="dest">${esc(l.destino)}</span><span class="min${x.tiempo_real ? '' : ' prog'}">${cuandoFila(x)}${ap ? htmlAprox() : ''}${etiquetaSalida(x)}</span><span class="chev" aria-hidden="true">›</span></button></li>`;
 }).join('') || `<li class="sin-pasos">${vacio}</li>`;
 
 // Cambia las filas de una parada por las nuevas sin dejar al teclado sin foco: vuelve a la misma fila (refrescar cada 20 s, o volver

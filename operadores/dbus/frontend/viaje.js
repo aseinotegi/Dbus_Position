@@ -4,6 +4,7 @@
 import { esc, color, metros, oido } from './util.js';
 import { estiloPlaca, esFestivoEstimado, textoFestivoEstimado } from './salidas.js';
 import { textoDia, relojMadrid, ZONA } from './horarios.js';
+import { esAprox, htmlAprox } from './carga.js';
 
 export { ZONA };
 export const DIAS_ELEGIBLES = 7, MAX_REINTENTOS = 8;
@@ -88,6 +89,14 @@ export const tramosVehiculo = (it) => (it.tramos || []).filter((x) => x.tipo !==
 export const enDirecto = (lista) => lista.length > 0 && lista.every((x) => x.tiempo_real);
 const etiqueta = (directo) => (directo ? `<small class="etq etq-directo">${t('en directo')}</small>` : `<small class="etq etq-horario">${t('horario')}</small>`);
 export const colorTramo = (x) => x.color || color(x.linea);
+// #537 (director): la hora en directo de un tramo de Renfe a 10 min o más de ahora lleva «aprox.» (regla y umbral en carga.js, APROX). El
+// operador del tramo, por el id de su parada («renfe-cercanias:11511»). `ya`: ahora ({fecha, hora}); las horas, del día de `momento`
+const grupoTramo = (x) => (/^renfe/.test(x?.desde?.id || '') ? 'renfe' : '');
+const faltaHasta = (h, momento, ya) => aMin(h) - ((momento?.fecha ? Math.round((Date.parse(`${ya.fecha}T12:00:00Z`) - Date.parse(`${momento.fecha}T12:00:00Z`)) / 86_400_000) : 0) * 1440 + aMin(ya.hora));
+export const horaAprox = (x, h, momento = null, ya = relojMadrid()) => !!x && !!h && esAprox(grupoTramo(x), x.tiempo_real, faltaHasta(h, momento, ya));
+// La llegada de la opción depende de un tren así si alguno de sus tramos de Renfe llega lejos (después de él, todo se retrasa con él)
+export const llegadaAprox = (it, momento = null, ya = relojMadrid()) => tramosVehiculo(it).some((x) => horaAprox(x, x.llegada, momento, ya));
+const marcaAprox = (si, antes) => (si ? htmlAprox(antes) : '');      // en la columna de horas del detalle, debajo y sin espacio
 const placa = (x) => `<span class="placa-linea" style="${esc(estiloPlaca(colorTramo(x)))}">${esc(x.linea)}</span>`;
 
 // El dibujo de un tramo a pie (#255): por la calle si el planificador manda `trazado` ([lat, lon] de origen a destino del tramo);
@@ -226,12 +235,12 @@ export function htmlFila(it, i, todas = [it], aprox = false, momento = null, ya 
       <span class="adv-que">${aprox ? '' : `${metros(m) ? `<span class="adv-pieza">${metros(m)}</span>${punto}` : ''}<span class="adv-pieza">${t('llegas {h}', { h: hora(it.llegada) })}</span>`}</span>${
       etq ? `<span class="adv-llega"><span class="adv-etiqueta">${esc(etq)}</span></span>` : ''}${cierra}`;
   }
-  const salida = hora(it.salida), llegada = hora(it.llegada);
+  const salida = hora(it.salida), llegada = hora(it.llegada) + marcaAprox(llegadaAprox(it, momento));
   // Q43 (#446, el director): desde la zona aproximada no hay «Sal a las» ni duración (salen del paseo inventado): «bus 11:18 → llegas 11:40»
   const rango = aprox ? `<span class="adv-rango">${t('llegas {h}', { h: llegada })}</span>`     // «llegas», visible: sola, la hora no se entiende
     : `<span class="adv-rango"><span class="adv-sal">${oido('Sal a las {h}', salida)}</span><span aria-hidden="true"> – </span>${oido('llegas {h}', llegada)}</span>`;
   // La hora de subir y la parada van en el mismo texto: si el nombre es largo, parte el nombre y no deja un «·» suelto
-  const primero = v[0], subir = aprox || primero.salida !== it.salida ? `<span class="adv-pieza">${hora(primero.salida)}</span> ${punto} ` : '';
+  const primero = v[0], subir = aprox || primero.salida !== it.salida ? `<span class="adv-pieza">${hora(primero.salida)}${marcaAprox(horaAprox(primero, primero.salida, momento))}</span> ${punto} ` : '';
   const placas = v.map(placa).join('<span class="adv-tras" aria-hidden="true">›</span>');
   const que = `<span class="adv-placas">${placas}</span><span class="adv-desde">${subir}${oido('desde {p}', esc(primero.desde.nombre), 'p')}</span>`;
   // Con `aprox`, tampoco el total a pie: solo quedaría el último tramo y se leía como el total (probador, #446)
@@ -287,15 +296,16 @@ export function desplazarALista({ cuerpo, nota = null, notaFin = null, fila, zoo
 // El itinerario de una opción, paso a paso, y «Ver en el mapa»
 export function htmlDetalle(it, destino, aprox = false, momento = null) {
   const hora = horas(momento?.hora ?? it.salida);
+  const tras = (k, antes) => { const a = it.tramos[k - 1]; return marcaAprox(!!a && a.tipo !== 'pie' && !esAcceso(a) && horaAprox(a, a.llegada, momento), antes); };     // bajar del tren
   const pasos = (it.tramos || []).map((x, k) => (esAcceso(x)
-    ? `<li class="adv-pie adv-acceso"><span class="adv-h">${hora(x.salida)}</span><span>${esc(t(x.accion === 'salir' ? '{n} min · salir de la estación'
+    ? `<li class="adv-pie adv-acceso"><span class="adv-h">${hora(x.salida)}${tras(k, '')}</span><span>${esc(t(x.accion === 'salir' ? '{n} min · salir de la estación'
       : '{n} min · bajar al andén', { n: minutosAcceso(x) }))}</span></li>`
     : x.tipo === 'pie'
-    ? `<li class="adv-pie"><span class="adv-h">${pieIncierto(x, k, aprox) ? '' : hora(x.salida)}</span><span>${pieIncierto(x, k, aprox) ? esc(t('A pie'))
+    ? `<li class="adv-pie"><span class="adv-h">${pieIncierto(x, k, aprox) ? '' : hora(x.salida) + tras(k, '')}</span><span>${pieIncierto(x, k, aprox) ? esc(t('A pie'))
       : `${esc(t('{n} min a pie', { n: Math.max(1, Number(x.minutos) || 0) }))} · ${metros(x.metros)}`} → ${esc(x.hasta.nombre)}</span></li>`
-    : `<li class="adv-bus"><span class="adv-h">${hora(x.salida)}</span><span>${placa(x)} ${esc(t('hacia {d}', { d: x.destino_linea }))}
+    : `<li class="adv-bus"><span class="adv-h">${hora(x.salida)}${tras(k, '') || marcaAprox(horaAprox(x, x.salida, momento), '')}</span><span>${placa(x)} ${esc(t('hacia {d}', { d: x.destino_linea }))}
         <small>${esc(x.desde.nombre)} → ${esc(x.hasta.nombre)} · ${esc(x.paradas === 1 ? t('1 parada') : t('{n} paradas', { n: x.paradas }))} · ${esc(x.operador)}</small>${etiqueta(!!x.tiempo_real)}</span></li>`)).join('');
-  const fin = aprox && !tramosVehiculo(it).length ? '' : hora(it.llegada);     // andando desde ±5 km, la llegada tampoco se sabe
+  const fin = aprox && !tramosVehiculo(it).length ? '' : hora(it.llegada) + marcaAprox(llegadaAprox(it, momento), '');     // andando desde ±5 km, la llegada tampoco se sabe
   return `<ol class="adv-pasos">${pasos}<li class="adv-fin"><span class="adv-h">${fin}</span><span>${esc(destino)}</span></li></ol>
     <button type="button" class="boton-borde adv-ver">${t('Ver en el mapa')}</button>`;
 }

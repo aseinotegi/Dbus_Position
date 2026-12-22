@@ -205,4 +205,6 @@ const EN = {
   /* #503, opciones de ruta y llegada */ 'Ese filtro aún no está disponible.': 'That filter is not available yet.',
   /* #503, opciones de ruta y llegada */ 'Aún no se puede buscar por hora de llegada.': 'Searching by arrival time is not available yet.',
   /* #503, llegada antes de las 04:00 */ 'Para llegar antes de las {h}, busca por hora de salida.': 'To arrive before {h}, search by departure time.',
+  /* #537, horas lejanas de Renfe */ 'aprox.': 'approx.',
+  /* #537, horas lejanas de Renfe */ 'aproximadamente': 'approximately',
 };

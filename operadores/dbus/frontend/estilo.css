@@ -1665,3 +1665,7 @@ body.ficha-con-bus .leaflet-popup.popup-parada .leaflet-popup-content { max-heig
 .parada-card .ficha-viejo { margin: 6px 0 0; }
 /* #537 D: dato del operador de 60 s o más, «hace N min» en gris como el horario (no lleva el punto verde de «en directo») */
 .etq-edad { color: var(--suave) !important; font-weight: 600 !important; }
+/* #537: la hora en directo de Renfe a 10 min o más, «aprox.» pegado a la hora, más pequeño; nunca se parte de ella (va en el mismo nowrap) */
+.aprox { font-size: .78em; font-weight: 600; white-space: nowrap; }
+.aprox[hidden] { display: none; }
+.adv-h .aprox { font-size: .72rem; line-height: 1.1; }

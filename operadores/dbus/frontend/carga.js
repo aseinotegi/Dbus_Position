@@ -69,6 +69,13 @@ export const VIEJO_MS = 45000;
 // cuándo es, en gris. Renfe se lee cada 30 s (lo normal, 0–30 s): con 60 s ha faltado al menos una lectura. A los 2 min el servidor pasa
 // Renfe a horario (#538); Euskotren no caduca allí y aquí sigue diciendo su edad, que crece (lo último que dio vale más que el horario)
 export const EDAD_VIEJA_S = 60;
+// #537 (director, 22/12): la hora en directo de Renfe a 10 min o más lleva «aprox.»: desde 10–15 min, el error pasa de 2 min en 1 de cada 5
+// trenes (B, PR #540). Por debajo, el minuto exacto; el horario, sin cambio; ni Dbus ni Euskotren. Umbral y operadores, solo aquí (si se
+// aprueba #527 el 24/12, se mueven aquí). El lector oye la palabra entera; a la vista, la corta (en euskera, «inguru», que ya lo es)
+export const APROX = { grupos: ['renfe'], desdeMin: 10 };
+export const esAprox = (grupo, tiempoReal, minutos) => APROX.grupos.includes(grupo) && !!tiempoReal && minutos >= APROX.desdeMin;
+export const htmlAprox = (antes = '\u00a0') => `<span class="aprox"><span aria-hidden="true">${antes}${t('aprox.')}</span><span class="sr"> ${t('aproximadamente')}</span></span>`;
+export const oidoAprox = (texto, si) => (si ? `${texto} ${t('aproximadamente')}` : texto);
 export const textoEdad = (s) => t('hace {n} min', { n: Math.max(1, Math.floor(s / 60)) });
 export const htmlEdad = (s) => `<small class="etq etq-edad" title="${t('Datos de hace {n}\u00a0min', { n: Math.max(1, Math.floor(s / 60)) })}">${textoEdad(s)}</small>`;
 export function pasosVigentes(d, recibido, ahoraMs) {

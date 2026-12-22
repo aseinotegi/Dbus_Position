@@ -13,12 +13,13 @@ Máximo 80 líneas: lo viejo se borra y lo repetido se junta. Leer también `com
   `online`); entre medias, las filas en directo cuentan contra el reloj cada 5 s con `data-en` (las de horario, quietas). Lo nuevo se funde
   fila a fila (`fundirFicha`): nunca `innerHTML` sobre la hoja (foco, scroll y `aria-pressed`). Más de `VIEJO_MS` (carga.js, el de Cerca):
   hora de reloj, fuera lo pasado y nota de `textosFallo`. La ficha de un tren (`vivo`) se rehace con `estado.trenes`, sin pedir nada.
-- **Edad del dato de los trenes** (#537 D): `edad_s` del paso y `edad_prevision_s` del tren (API #542). Con 60 s o más (`EDAD_VIEJA_S`,
-  carga.js) la etiqueta pasa a «hace N min» en gris (`htmlEdad`, desde `etiquetaSalida`), nunca «en directo» ni «con retraso»; `data-dato`
-  sigue contando en la ficha abierta y `htmlTren(t, pasados)` en la del tren. Renfe caduca a los 2 min en el servidor; Euskotren no.
+- **Edad del dato de los trenes** (#537 D, API #542): con 60 s o más (`EDAD_VIEJA_S`) «hace N min» en gris (`htmlEdad`), nunca «en directo» ni
+  «con retraso»; cuenta sola (`data-dato`, `htmlTren(t, pasados)`). Renfe caduca a los 2 min en el servidor; Euskotren no.
+- **«aprox.»** (#537, director 22/12): Renfe en directo a ≥ 10 min. Regla en `APROX`/`esAprox`/`htmlAprox` (carga.js: no crea ciclos); ficha,
+  Cerca/Tus paradas, el tic la quita al bajar de 10 (`.aprox[hidden]`) e «Ir» (`horaAprox`: grupo por `desde.id` «renfe…», el tramo no trae
+  `grupo`; la llegada, si algún tren llega lejos). El lector oye «aproximadamente» (`.sr`), la vista «aprox.»; en «Ir» el `aprox` es otra cosa (zona).
 - **Idioma sin recarga** (#400): `cambiarIdioma` retraduce lo fijo (`fijos`) y lanza `garaiz:idioma`; cada vista repinta lo suyo. Textos
-  en `i18n-eu.js`/`i18n-en.js` (misma clave en los dos; arneses: `vm` con `EU`/`EN`).
-- **Festivo estimado** (#500): `servicio_estimado: 'festivo'` → `htmlFestivoEstimado` (salidas.js) en ficha de línea, horario, parada e «Ir».
+  en `i18n-eu.js`/`i18n-en.js` (misma clave en los dos; arneses: `vm` con `EU`/`EN`). Festivo estimado (#500): `htmlFestivoEstimado`.
 - **Líneas, #391**: «Cerca de ti» bajo Horarios. Cada parada de «Todas las paradas» → `verLineaEnMapa(d, 'completo', { parada })`,
   a zoom 17. Atrás: capa `'parada-linea'`; el scroll de la vista oculta se guarda y se repone, y el foco vuelve al botón.
 - **Información** (#444, #331, #312): solo lo que sirve y lo que el repo demuestra (`TestParaQueSirve331`: 11.2, 16.10, 2.1 o 44); sin
@@ -56,8 +57,8 @@ Máximo 80 líneas: lo viejo se borra y lo repetido se junta. Leer también `com
 
 ## Errores que no se repiten
 - Un módulo nuevo rompió 10 pruebas de `test_frontal.py` (#535): su arnés ejecuta los módulos en un `vm` común, en una lista (~l. 602).
-  El nuevo va en la lista y sus nombres de nivel superior no chocan con los de otro; un `setInterval` lleva `unref?.()` (Node no acaba).
-  «Falla antes» va por método: lo que ya pasa en main se junta en un método que falla.
+  El nuevo va en la lista, sin nombres de nivel superior repetidos; `setInterval` con `unref?.()`. «Falla antes», por método y por aserción
+  (un `KeyError` no cuenta: `.get()`). Humo de «Ir» contra 192.168.1.144: sin geolocalización (no es contexto seguro), el origen se escribe.
 - Contar las líneas de la franja dividiendo entre `line-height` (#465, revisor): con «normal» sale NaN, `NaN > 2` es falso y el humo
   pasa con tres líneas. Medir lo pintado (los textos, con `Range.getClientRects()`) y dar por fallo lo que no sea un número del rango.
 - Dar por buena una franja de «dos líneas» que se parte donde cae el ancho (#465, probador): «(×10)» abría la línea de «de ahora». Lo que
@@ -69,9 +70,8 @@ Máximo 80 líneas: lo viejo se borra y lo repetido se junta. Leer también `com
   margin: -11px -6px`) y margen igual entre `li`; el humo mide el hueco entre el **texto** de cada `li`, no su caja.
 - Un `summary` con `padding: 11px 0` mide 40 px (#404): todo desplegable, `min-height: 44px` y flex (el ▸, a mano con `::before`); toda
   tabla, en caja con `overflow-x: auto`, medida con y sin Texto grande a 360 y 390 (#404, probador: en eu movía de lado toda Info).
-- Dar por traducido el pie del mapa con el idioma en caliente (#403, revisor): Leaflet rehace su atribución y no pasa por
-  `data-i18n` ni por `fijos`; se quedaba en castellano. Lo que pinta Leaflet (o un innerHTML que se rehace) escucha `garaiz:idioma`
-  (`removeAttribution`/`addAttribution`). El castellano se vigila también **después** del cambio: `castellano_tras_cambio` del humo.
+- El pie del mapa seguía en castellano tras cambiar de idioma (#403): lo que pinta Leaflet (o un innerHTML que se rehace) escucha
+  `garaiz:idioma` (`removeAttribution`/`addAttribution`); el castellano se vigila **después** del cambio (`castellano_tras_cambio`).
 - Decir «todas las placas» y dejar cinco con blanco fijo (#270): las filas con `.num` usan `varsPlaca`; buscar `style="--c:` y
   `color: #fff` junto a `var(--c)`. Los datos del humo traen colores difíciles (la 29, `#ef6c00`), o axe no los ve. Y nada en «Pendientes»
   que contradiga el arreglo: si cambia la tinta de una línea, cambian todas las pantallas que la pintan.
