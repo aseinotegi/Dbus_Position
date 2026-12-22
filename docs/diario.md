@@ -7,6 +7,16 @@ Lo que hacemos cada día, con sus cifras y decisiones. Lo más reciente, arriba.
 [CHANGELOG.md](../CHANGELOG.md); pendientes y oportunidades en [oportunidades.md](oportunidades.md); calendario en
 [plan-maestro.md](plan-maestro.md).
 
+## 22/12/2026 — El mapa aguanta más gente: datos comprimidos, guardados y un tope propio para «Ir» (0.103.4, #533)
+
+- **#529 / #533 (0.103.4), carga 1–3.** backend-datos:
+  - gzip en el JSON del mapa, con el directo serializado como mucho 5 veces por segundo y lo fijo una vez;
+  - `Cache-Control` público con ETag en lo fijo y `s-maxage=5` en el directo (solo los 200 y los 304);
+  - el fondo sin `Range` se sirve entero;
+  - tope de 8 búsquedas simultáneas hacia el planificador.
+
+  Antes de fusionar, operacion midió la referencia con el cable (workflow 51048071495): con unas 200 personas da los mismos tiempos y la misma subida que el wifi, y el límite sigue siendo el núcleo del mapa. Tanda sin revisor (#473). «Falla antes» en verde. Siguiente: el director pone las reglas de Cloudflare tras cargar y repetimos la prueba de carga.
+
 ## 22/12/2026 — La app tiene en cuenta los datos guardados por Cloudflare (0.103.3, #534)
 
 - **#531 / #534 (0.103.3), hora del directo con caché.** frontend-mapa resta la cabecera `Age` al instante de llegada de `/api/datos`, para que la regla de Cloudflare de 5 s (propuesta 4 de #519) no atrase los buses. Va sin probador porque no se ve (#473). «Falla antes» en verde. Hasta que esto esté en producción, el director no pone la regla del directo.

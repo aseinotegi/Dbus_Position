@@ -4,6 +4,15 @@ Versiones 0.x mientras el producto no esté lanzado (la 1.0.0 será el lanzamien
 tiene su etiqueta en Git (`git checkout v0.9.0`). Lo que cambia cada día, con más detalle, está en
 [docs/diario.md](docs/diario.md); lo pendiente, en [docs/oportunidades.md](docs/oportunidades.md).
 
+## [0.103.4] · 22/12/2026 · El mapa aguanta más gente: datos comprimidos, guardados y un tope propio para «Ir»
+
+**Qué cambia:**
+- La app descarga mucho menos al abrirse y en cada actualización. El directo pasa de 155 a 32 KB y las líneas de 899 a 152 KB, porque todo va comprimido.
+- Lo que no cambia en el día (líneas, paradas, recorridos, vías y bidegorris) se guarda en el navegador y no se vuelve a descargar.
+- Si mucha gente busca viajes a la vez, «Ir» puede decir que está ocupado y reintentar solo, pero el mapa en directo sigue funcionando.
+
+**Por qué:** la prueba de carga (#519) mostró que con unas 250 personas a la vez el mapa se saturaba. Esto quita trabajo al servidor y prepara las reglas de caché de Cloudflare.
+
 ## [0.103.3] · 22/12/2026 · La app tiene en cuenta los datos guardados por Cloudflare
 
 **Qué cambia:**
