@@ -3,6 +3,7 @@
 import { esc, rumboTren } from './util.js';
 import { IMG_VEHICULO, imgVehiculo } from './buses.js';
 import { redDeVias, grafoVias, fundirVias, trenEnVia } from './vias.js';
+import { TIC_FICHA_MS } from './fichaviva.js';
 
 export const GRUPOS_TREN = ['euskotren', 'renfe'];
 export const REFRESCO_TRENES_MS = 30000;
@@ -104,7 +105,8 @@ export function crearTrenes({ estado, L, mapa, GRUPOS, nuevoCluster, verGrupo, l
   }
 
   // #331 (pieza 6): el tren con posición GPS y el de posición estimada se distinguen sin depender del color (≈ y borde discontinuo);
-  // lo explican su `title` y su ficha al tocarlo. Sin leyenda flotante: el director la leyó como un aviso de su ubicación (#444)
+  // lo explican su `title` y su ficha al tocarlo. Sin leyenda flotante: el director la leyó como un aviso de su ubicación (#444).
+  // #535: su ficha abierta se rehace con lo último que llegó de ese viaje (cada 30 s); no pide nada por su cuenta
   function pintarTrenes() {
     Object.values(clustersTrenes).forEach((c) => c.clearLayers());
     capaSiguiente.clearLayers();
@@ -124,7 +126,7 @@ export function crearTrenes({ estado, L, mapa, GRUPOS, nuevoCluster, verGrupo, l
           html: `<div class="cuerpo" style="transform:rotate(${rumbo.toFixed(1)}deg)">${imgVehiculo(t.grupo)}</div>${placa}` });
       L.marker(punto, { icon: icono, zIndexOffset: 5000, keyboard: false,
         title: `${t.linea || 'Tren'} → ${t.destino || ''} · ${window.t(gps ? 'Posición GPS' : 'Posición estimada')}` })
-        .on('click', () => abrirTarjeta(L.latLng(punto[0], punto[1]), async () => htmlTren(t)))
+        .on('click', () => abrirTarjeta(L.latLng(punto[0], punto[1]), async () => htmlTren(estado.trenes?.find((x) => x.viaje === t.viaje) || t), null, { vivo: TIC_FICHA_MS }))
         .addTo(clusterTrenes(t.grupo));
     }
     // Varios trenes por la misma vía (en sentidos contrarios, con trazados a pocos metros) daban líneas paralelas:
