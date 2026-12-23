@@ -5,6 +5,7 @@
 import { leerLS } from './util.js';
 import { REFRESCO_MS, REFRESCO_CERCA_MS, crearEstado } from './estado.js';
 import { crearMapa, crearRejillas, ZOOM_MIN_VIAJE } from './mapa.js';
+import { avisarListo } from './arranque.js';
 import { crearFocoMapa } from './focomapa.js';
 import { iniciarInformacion } from './informacion.js';
 import { crearDatos } from './datos.js';
@@ -260,7 +261,7 @@ lm.ajustarParadasVisibles();
     if (!r.ok) throw new Error(`HTTP ${r.status}`);
     estado.rutas = await r.json();
   } catch { estado.rutas = []; }
-  await datos.refrescar();
+  await datos.refrescar().finally(() => avisarListo('datos'));     // #545: la G se va con el fondo y la primera lectura
   cargarFavoritas();
   pintarChips();
   trazados.cargarTrazados();
