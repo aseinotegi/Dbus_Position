@@ -1,0 +1,5 @@
+# Vigía de contenedores de Garaiz (#547). Solo la orden «estado», como as: no lee credenciales ni cambia nada.
+# Lo instala plataforma/despliegue/vigia/instalar.sh en /etc/sudoers.d/040_mugituz-vigia.
+Defaults!/usr/local/sbin/mugituz-vigia env_reset, !setenv
+equipo ALL=(as) NOPASSWD: /usr/local/sbin/mugituz-vigia estado
+direccion ALL=(as) NOPASSWD: /usr/local/sbin/mugituz-vigia estado

@@ -64,6 +64,14 @@ línea con su PR o issue.
   comparten el tope de `equipo` (2 núcleos, 4 GB) con quien trabaje a la vez: si `generador_slice_frenado` sube,
   los tiempos de esa tanda salen peores de lo real y se dice. Para esperar a un proceso, por PID, no con `pgrep -f`
   de un texto que también lleva el propio bucle de espera.
+- **Secretos de los guiones instalados (#547)**: fuera de Git, en `/etc/mugituz-*/`; root:as 0640 si el guion corre
+  como `as`, o root 0600 con `LoadCredential=` si solo lo necesita el servicio. Sin el fichero, el guion sigue (sin
+  correo) y `estado` lo dice. Un fichero de pruebas nuevo en `tests/plataforma/`
+  es de backend (zonas): las pruebas de mis guiones van en `test_despliegue_nocturno.py` o `test_vigilancia.py`.
+- **«Falla antes» con un guion cargado por ruta (#547)**: un `AttributeError` de ese módulo no cuenta (no es de
+  `plataforma`); en `setUp` no pasar al `Config` campos nuevos (sería `TypeError`), asignarlos después. Un guion nuevo
+  se importa en `setUp` como `plataforma.despliegue.<carpeta>.<guion>` (paquete implícito): da `ModuleNotFoundError`.
+  Los instaladores se prueban ejecutándolos con `install`, `systemctl`, `visudo`, `id`… falsos en el PATH.
 
 ## Pendiente
 - Prueba de reinicio real con el director y vigía externo (#313, procedimiento en `docs/despliegue-raspberry.md`).
