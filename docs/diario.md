@@ -7,6 +7,15 @@ Lo que hacemos cada día, con sus cifras y decisiones. Lo más reciente, arriba.
 [CHANGELOG.md](../CHANGELOG.md); pendientes y oportunidades en [oportunidades.md](oportunidades.md); calendario en
 [plan-maestro.md](plan-maestro.md).
 
+## 23/12/2026 — Vigía de contenedores que avisa por correo (0.105.2, #549)
+
+- **#547 / #549 (0.105.2).** operacion.
+  - `plataforma/despliegue/vigia/`: temporizador de systemd cada 5 min, que corre como `as` y está fuera de Docker. Comprueba los servicios permanentes de Compose (en marcha y no `unhealthy`) y que responden `/salud` y la portada.
+  - Correo por SMTP, elegido frente al reenvío de ntfy por ser un camino independiente. Las credenciales van en `/etc/mugituz-vigia/vigia.env` (root, 0600) y le llegan con `LoadCredential`. Si hay `AVISOS_NTFY`, avisa también al móvil.
+  - 22 pruebas con Docker, web, correo y reloj simulados; «Falla antes del arreglo» en verde (ejecución 51290112891).
+  - Sin comprobar hasta que el director lo instale: la unidad real y el envío SMTP.
+  - La parte 2 (repositorio privado) se quitó por la decisión del director (#444); queda anotada allí.
+
 ## 23/12/2026 — Pantalla propia de Garaiz cuando el servidor no responde (0.105.1, #552)
 
 - **#546 / #552 (0.105.1).** frontend-fichas.
