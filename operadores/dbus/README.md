@@ -52,10 +52,16 @@ guardada (paso de `plan.edad_s`), no por petición. `Cache-Control` por ruta:
 | Ruta | `Cache-Control` | Huella |
 | --- | --- | --- |
 | `/api/datos` (con o sin `linea`) | `public, max-age=0, s-maxage=5` (igual para todos; Cloudflare puede guardarlo 5 s) | no |
-| `/api/lineas`, `/api/rutas`, `/api/recorrido?shape=` (si existe) | `public, max-age=3600` | `ETag` débil, 304 |
-| `/api/plan/vias`, `/api/plan/bidegorris` | `public, max-age=3600` | `ETag` débil, 304 |
-| `/api/plan/paradas`, `/api/plan/lineas?grupo=&dias=`, `/api/plan/estaciones?grupo=` | `public, max-age=` hasta la medianoche de Madrid (60–3600 s) | `ETag` débil, 304 |
+| `/api/lineas`, `/api/rutas`, `/api/recorrido?shape=` (si existe) | `public, max-age=60, s-maxage=3600` | `ETag` débil, 304 |
+| `/api/plan/vias`, `/api/plan/bidegorris` | `public, max-age=60, s-maxage=` lo que le queda a la copia del mapa (≤ 3600) | `ETag` débil, 304 |
+| `/api/plan/paradas`, `/api/plan/lineas?grupo=&dias=`, `/api/plan/estaciones?grupo=` | `public, max-age=60, s-maxage=` lo que le queda, sin pasar de la medianoche de Madrid (≤ 3600) | `ETag` débil, 304 |
 | Todo lo demás (`/api/cercanas`, `/api/parada`, `/api/plan/planificar`, `lugares`, `directos`, `parada`, `linea`, `horario`, `tramo`, `favoritas`, `avisos`, `bici`, `vehiculos`, errores, otras variantes de consulta) | `no-store` | no |
+
+Lo fijo lo guarda el navegador como mucho un minuto (`max-age`, nunca más que lo que queda) y Cloudflare lo que le
+queda de verdad (`s-maxage`): una purga de Cloudflare llega a todos en un minuto. Las copias del planificador
+guardadas en el mapa salen con el tiempo que les queda, no con el que tenían al pedirlas (#548), así que mapa y
+Cloudflare juntos no pasan de una hora, y lo «de hoy» caduca a medianoche en todos los sitios a la vez. En el último
+segundo del día no se guarda.
 
 Solo los 200 (y sus 304) son públicos: un 429, 503, 404 o 416 sale siempre con un único `no-store`, para que
 Cloudflare no reparta un «ocupado» a todo un centro de datos. `/fondo/gipuzkoa.pmtiles` sigue con
