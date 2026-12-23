@@ -7,6 +7,16 @@ Lo que hacemos cada día, con sus cifras y decisiones. Lo más reciente, arriba.
 [CHANGELOG.md](../CHANGELOG.md); pendientes y oportunidades en [oportunidades.md](oportunidades.md); calendario en
 [plan-maestro.md](plan-maestro.md).
 
+## 23/12/2026 — Pantalla propia de Garaiz cuando el servidor no responde (0.105.1, #552)
+
+- **#546 / #552 (0.105.1).** frontend-fichas.
+  - `sw.js` mínimo: solo actúa en las navegaciones ante un 5xx, un 52x o la falta de red, y solo guarda `sin-servidor.html`. La versión lleva la huella de la página. No se registra en localhost, así que no afecta a la CI ni a Capacitor.
+  - Tres pruebas con un service worker falso; «Falla antes del arreglo» en verde (ejecución 51292749513). Humo con el origen caído simulado (502, 521 y conexión cortada) en tres lenguas.
+  - Queda:
+    - la primera visita con el servidor caído (Cloudflare, lo decide el director);
+    - la pantalla dentro del paquete de Capacitor cuando exista;
+    - la propuesta de `"id": "/"` en el manifiesto.
+
 ## 23/12/2026 — Al abrir la app, la G de Garaiz mientras carga el mapa (0.105.0, #550)
 
 - **#545 / #550 (0.105.0).** frontend-fichas.
