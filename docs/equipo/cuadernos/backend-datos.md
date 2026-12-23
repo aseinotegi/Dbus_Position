@@ -6,13 +6,14 @@ o issue.
 ## Qué cambió y por qué
 - **Capas de OSM sin Overpass (#226)**: vías y bidegorris salen del extracto semanal de Geofabrik (`planificador/osm.py`;
   Overpass nos vetó la IP, director 13/12/2026), con `datos_osm_utc` junto a `generado_utc`.
-- **Nombre hacia fuera (#276)**: toda petición nueva a terceros importa `USER_AGENT` de `comun/identidad.py`.
 - **Plan del navegador (#326, #358)**: `MAPA_PLAN_DIBUJO`, `MAPA_PLAN_V2`; vacío = byte a byte lo de antes.
 - **Trenes que desaparecen del feed (#537)**: `renfe.viajes_vistos` (esquema v2, `CON_VIAJES_VISTOS`)
   guarda tramos de presencia de cada viaje en TripUpdates, escritos en la misma transacción que las previsiones.
   `renfe.previsiones` quita el tren cuyo último «visto» es > 2 min anterior a la última consulta «ok» (no a `ahora`:
   sin lecturas nuevas no caduca). Viaje sin tramos (datos de antes) = como antes. El GPS no cuenta como visto.
 - **Edad del dato (#537 D)**: `aplicar` guarda `dato_ts` y la API resta al responder; Euskotren, vistos solo para edad.
+- **Caché fija (#548)**: `CacheFijas` da el tiempo que le queda (`s-maxage`), navegador 60 s; sin `Age`, mapa +
+  Cloudflare sumaban 2 h y lo «de hoy» pasaba de medianoche. Probar con reloj simulado parcheando `rs.datetime`.
 - **Festivos (#494)**: «qué service_id circulan un día» sale **solo** de `festivos.servicios_del_dia`
   (`red_de_transporte/festivos.py`), que usan `red_multimodal/gtfs.py` (red de «Ir», horarios, fichas) y
   `GtfsEstatico` (llegadas de Dbus). Festivo oficial sin marcar por el operador → servicio de domingo y
@@ -64,8 +65,7 @@ o issue.
   dentro de la prueba (#494); un `HTTPError` se convierte en `self.fail` (`_sin_fallo`, #314).
 - «Sin la opción, igual que hoy»: comparar byte a byte el JSON de `datos()` de main y de la rama (#326). Motor sin
   construirlo: `object.__new__(Motor)` con lo justo (`test_plan_dibujo_mapa.py`).
-- **Medir un feed real**: `time.sleep(20)` literal y revisar el ritmo en la primera lectura; una fórmula de espera
-  mal hecha consultó a Renfe ~2 veces/s durante 6 min (#537).
+- **Medir un feed real**: `time.sleep(20)` literal y mirar el ritmo de la primera lectura (Renfe ~2/s 6 min, #537).
 
 ## Errores que no se repiten
 - **Un campo vacío nunca es 0** (#524): Renfe dejó de publicar `delay` (solo `arrival.time` de una estación) y

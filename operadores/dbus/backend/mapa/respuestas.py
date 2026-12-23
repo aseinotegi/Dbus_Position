@@ -4,7 +4,8 @@ Con 190 personas el directo y las capas del arranque salían sin comprimir y con
 subida de casa y cada apertura, 4,2 MB pedidos a la Raspberry. Aquí se decide, en un solo sitio:
 
 - **Qué puede guardarse y cuánto** (``politica``). Lo que no cambia en el día (vías, bidegorris, líneas, paradas,
-  estaciones, recorridos) sale ``public`` con huella (``ETag`` débil del contenido: un navegador o Cloudflare
+  estaciones, recorridos) sale ``public`` con huella; el navegador lo guarda como mucho ``FIJO_NAVEGADOR_S`` y
+  Cloudflare (``s-maxage``) lo que le queda de verdad (#548) (``ETag`` débil del contenido: un navegador o Cloudflare
   preguntan con ``If-None-Match`` y reciben 304 sin cuerpo). El directo sale ``public`` con ``s-maxage`` de unos
   segundos para que Cloudflare lo sirva a todos (es igual para todos). **Nada que lleve la ubicación de la persona**
   (Cerca, búsquedas, viajes, paradas, avisos) es público: ``no-store``, como antes.
@@ -27,7 +28,7 @@ MIN_GZIP = 1400               # por debajo de un paquete no compensa comprimir
 NIVEL_GZIP = 6                # el de siempre: el directo baja de 155 a ~31 KB y cuesta milisegundos
 DIRECTO_CDN_S = 5             # el directo lo puede guardar Cloudflare estos segundos (regla del director, #519 prop. 4)
 FIJO_S = 3600                 # lo que no cambia en el día: una hora (el GTFS y las capas de OSM cambian como mucho a diario)
-FIJO_MIN_S = 60               # cerca de medianoche, al menos un minuto
+FIJO_NAVEGADOR_S = 60         # el navegador vuelve a preguntar (a Cloudflare) cada minuto: una purga le llega pronto
 MAX_FIJAS = 64                # respuestas del planificador guardadas en el mapa como mucho (memoria acotada)
 
 # Rutas del planificador que no cambian dentro del día. Las de fecha (paradas, líneas y estaciones «de hoy») se
@@ -46,14 +47,17 @@ def segundos_hasta_medianoche(ahora=None):
 
 
 def max_age_fijo(del_dia, ahora=None):
-    """Segundos de caché de algo fijo: una hora o, si depende del día, hasta medianoche (al menos un minuto)."""
+    """Segundos de caché de algo fijo: una hora o, si depende del día, hasta medianoche, nunca más allá (#548)."""
     if not del_dia:
         return FIJO_S
-    return max(FIJO_MIN_S, min(FIJO_S, segundos_hasta_medianoche(ahora)))
+    return min(FIJO_S, segundos_hasta_medianoche(ahora))
 
 
-def cache_fijo(del_dia=False, ahora=None):
-    return f'public, max-age={max_age_fijo(del_dia, ahora)}'
+def cache_fijo(segundos=FIJO_S):
+    """``Cache-Control`` de algo fijo al que le quedan ``segundos``: Cloudflare lo guarda eso (``s-maxage``) y el
+    navegador como mucho un minuto, sin pasar de lo que queda (#548)."""
+    segundos = max(0, int(segundos))
+    return f'public, max-age={min(FIJO_NAVEGADOR_S, segundos)}, s-maxage={segundos}'
 
 
 CACHE_DIRECTO = f'public, max-age=0, s-maxage={DIRECTO_CDN_S}'
@@ -164,24 +168,39 @@ class PorObjeto:
 class CacheFijas:
     """Respuestas 200 del planificador que no cambian en el día, guardadas en el mapa hasta que caducan: la primera
     petición tras caducar va al planificador y las que llegan mientras tanto la esperan (una sola a la vez por clave,
-    para que una llegada en masa no le mande cien copias de la misma pregunta). Acotada a ``maximo`` claves."""
+    para que una llegada en masa no le mande cien copias de la misma pregunta). Acotada a ``maximo`` claves.
 
-    def __init__(self, maximo=MAX_FIJAS, reloj=time.monotonic):
+    Cada copia sale con el tiempo que **le queda** (#548), no con el que tenía al pedirla: así mapa, Cloudflare y
+    navegador caducan a la vez, el total no pasa de ``FIJO_S`` y lo «de hoy» nunca pasa de la medianoche de Madrid.
+    ``reloj`` (monótono) mide lo que queda; ``ahora`` (con zona) dice dónde cae la medianoche."""
+
+    def __init__(self, maximo=MAX_FIJAS, reloj=time.monotonic, ahora=None):
         self.maximo = maximo
         self.reloj = reloj
-        self.guardadas = OrderedDict()          # clave -> (caduca, Codificada, cache_control)
+        self.ahora = ahora or (lambda: datetime.now(LOCAL))
+        self.guardadas = OrderedDict()          # clave -> (caduca, Codificada, del_dia)
         self.cerrojos = {}
         self.lock = threading.Lock()
 
     def __len__(self):
         return len(self.guardadas)
 
+    def _restante(self, caduca, del_dia):
+        """Segundos enteros que le quedan a una copia: hasta que caduca y, si es del día, hasta medianoche."""
+        restante = caduca - self.reloj()
+        if del_dia:
+            restante = min(restante, segundos_hasta_medianoche(self.ahora()))
+        return int(restante)
+
     def _vigente(self, clave):
+        """(Codificada, Cache-Control con lo que le queda) de la copia guardada, o None si no hay o ya caducó."""
         with self.lock:
             previo = self.guardadas.get(clave)
-            if previo and previo[0] > self.reloj():
-                self.guardadas.move_to_end(clave)
-                return previo
+            if previo:
+                restante = self._restante(previo[0], previo[2])
+                if restante > 0:
+                    self.guardadas.move_to_end(clave)
+                    return previo[1], cache_fijo(restante)
             return None
 
     def obtener(self, clave, pedir, del_dia):
@@ -189,25 +208,26 @@ class CacheFijas:
         solo se guarda un 200, y lo demás se devuelve sin guardar con ``no-store``."""
         previo = self._vigente(clave)
         if previo:
-            return 200, previo[1], previo[2], {}
+            return 200, previo[0], previo[1], {}
         with self.lock:
             cerrojo = self.cerrojos.setdefault(clave, threading.Lock())
         with cerrojo:
             previo = self._vigente(clave)
             if previo:
-                return 200, previo[1], previo[2], {}
+                return 200, previo[0], previo[1], {}
             codigo, cuerpo, extra = pedir()
             if codigo != 200:
                 with self.lock:
                     if clave not in self.guardadas:
                         self.cerrojos.pop(clave, None)
                 return codigo, Codificada(cuerpo), CACHE_PRIVADO, extra
-            segundos = max_age_fijo(del_dia)
-            guardada = (self.reloj() + segundos, Codificada(cuerpo), f'public, max-age={segundos}')
-            with self.lock:
-                self.guardadas[clave] = guardada
-                self.guardadas.move_to_end(clave)
-                while len(self.guardadas) > self.maximo:
-                    viejo, _ = self.guardadas.popitem(last=False)
-                    self.cerrojos.pop(viejo, None)
-            return 200, guardada[1], guardada[2], {}
+            segundos = max_age_fijo(del_dia, self.ahora())
+            guardada = (self.reloj() + segundos, Codificada(cuerpo), del_dia)
+            if segundos > 0:                    # en el último segundo del día no se guarda: se sirve sin más
+                with self.lock:
+                    self.guardadas[clave] = guardada
+                    self.guardadas.move_to_end(clave)
+                    while len(self.guardadas) > self.maximo:
+                        viejo, _ = self.guardadas.popitem(last=False)
+                        self.cerrojos.pop(viejo, None)
+            return 200, guardada[1], cache_fijo(segundos), {}

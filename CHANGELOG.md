@@ -4,6 +4,15 @@ Versiones 0.x mientras el producto no esté lanzado (la 1.0.0 será el lanzamien
 tiene su etiqueta en Git (`git checkout v0.9.0`). Lo que cambia cada día, con más detalle, está en
 [docs/diario.md](docs/diario.md); lo pendiente, en [docs/oportunidades.md](docs/oportunidades.md).
 
+## [0.104.5] · 23/12/2026 · Los datos fijos ya no pasan de medianoche ni se guardan dos horas
+
+**Qué cambia:**
+- Las paradas y líneas «de hoy» (por ejemplo los búhos) caducan a medianoche. Antes, por la caché de Cloudflare, podían seguir siendo las del día anterior hasta casi la una.
+- Lo fijo se guarda como mucho una hora en total, sumando el servidor y Cloudflare, y no dos.
+- El navegador vuelve a preguntar cada minuto como mucho, así que una purga de Cloudflare le llega enseguida.
+
+**Por qué:** lo encontró operacion al revisar las reglas de caché que el director activó el 23/12 (#519, #548).
+
 ## [0.104.4] · 22/12/2026 · Las horas lejanas de Renfe llevan «aprox.»
 
 **Qué cambia:**
