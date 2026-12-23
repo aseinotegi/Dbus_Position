@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#02342e">
+  <meta name="robots" content="noindex">
+  <title>Garaiz</title>
+  <!-- #546: la pantalla propia cuando el servidor no responde (la Raspberry caída, la red de casa, un 5xx o un 52x de Cloudflare). La
+       guarda y la sirve sw.js; va entera en este fichero (estilo, marca, textos y código), porque cuando se enseña no se puede pedir nada
+       más. Si cambia, cambia la huella de VERSION en sw.js (la prueba lo exige) y quien ya tiene la app recibe la nueva -->
+  <style>
+    :root { color-scheme: light; font-family: "Inter", -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, sans-serif; }
+    body { margin: 0; min-height: 100vh; min-height: 100dvh; display: grid; place-items: center; background: #fff; color: #111418;
+      padding: env(safe-area-inset-top) 24px env(safe-area-inset-bottom); box-sizing: border-box; }
+    main { max-width: 22rem; text-align: center; }
+    svg { display: block; width: 88px; height: 88px; margin: 0 auto 28px; }
+    h1 { font-size: 1.35rem; line-height: 1.25; font-weight: 700; margin: 0 0 10px; text-wrap: balance; }
+    p { font-size: 1rem; line-height: 1.5; color: #5b6470; margin: 0 0 28px; }
+    button { font: inherit; font-weight: 700; font-size: 1rem; min-height: 48px; min-width: 12rem; padding: 12px 24px; border: 0;
+      border-radius: 12px; background: #02342e; color: #fff; cursor: pointer; }
+    button:focus-visible { outline: 3px solid #009dff; outline-offset: 3px; }
+    button[aria-busy="true"] { opacity: .7; cursor: progress; }
+    .grande h1 { font-size: 1.7rem; } .grande p, .grande button { font-size: 1.25rem; }
+  </style>
+</head>
+<body>
+<main>
+  <!-- La G de Garaiz, como en marca/simbolo.svg. Solo adorno (apuntando abajo, la aguja parecía una cerradura) -->
+  <svg viewBox="0 0 120 120" aria-hidden="true" focusable="false" fill-rule="evenodd">
+    <path fill="#003F40" d="M59 12H100Q103 12 103 15V75C103 96 89 108 68 108H18Q15 108 15 105V100Q15 87 28 87C43 87 49 90 63 90Q84 90 84 73C78 79 68 82 56 82C33 82 18 67 18 47C18 27 34 12 59 12Z M83 47A23 23 0 1 1 37 47A23 23 0 1 1 83 47Z"/>
+    <path fill="#009DFF" d="M62.6754 39.9934L69.6 34.8A4 4 0 0 1 74.4 41.2L67.4754 46.3934A7.5 7.5 0 1 1 62.6754 39.9934Z"/>
+  </svg>
+  <h1 id="titulo">El servidor no está disponible ahora mismo</h1>
+  <p id="texto">Volvemos a probar solos cada 30 segundos.</p>
+  <button type="button" id="reintentar">Reintentar</button>
+</main>
+<script>
+  // Textos en las tres lenguas (el euskera, pendiente de revisión humana, B6); la lengua, como la app: la elegida o la del móvil
+  const TEXTOS = {
+    es: {
+      titulo: 'El servidor no está disponible ahora mismo',
+      texto: 'Volvemos a probar solos cada 30 segundos.',
+      reintentar: 'Reintentar',
+      probando: 'Probando…',
+    },
+    eu: {
+      titulo: 'Zerbitzaria ez dago erabilgarri une honetan',
+      texto: '30 segundoz behin berriro saiatuko gara.',
+      reintentar: 'Berriro saiatu',
+      probando: 'Probatzen…',
+    },
+    en: {
+      titulo: 'The server isn’t available right now',
+      texto: 'We’ll try again every 30 seconds.',
+      reintentar: 'Try again',
+      probando: 'Trying…',
+    },
+  };
+  const CADA_MS = 30000;
+  const leer = (k) => { try { return localStorage.getItem(k); } catch { return null; } };
+  const delMovil = (lista) => {
+    for (const l of lista) { if (/^eu\b/i.test(l)) return 'eu'; if (/^(es|ca|gl)\b/i.test(l)) return 'es'; }
+    return lista.length ? 'en' : 'es';
+  };
+  const idioma = TEXTOS[leer('plataforma.idioma')] ? leer('plataforma.idioma') : delMovil(navigator.languages?.length ? navigator.languages : [navigator.language || '']);
+  const x = TEXTOS[idioma];
+  document.documentElement.lang = idioma;
+  if (leer('plataforma.textoGrande') === 'si') document.documentElement.classList.add('grande');
+  for (const id of ['titulo', 'texto', 'reintentar']) document.getElementById(id).textContent = x[id];
+  const boton = document.getElementById('reintentar');
+  // Se vuelve a pedir la misma dirección: con el servidor de vuelta, la app; si sigue caído, esta pantalla otra vez (sw.js)
+  async function probar(aMano) {
+    if (boton.getAttribute('aria-busy') === 'true') return;
+    boton.setAttribute('aria-busy', 'true');
+    boton.textContent = x.probando;
+    try {
+      const r = await fetch(location.href, { cache: 'no-store' });           // no es una navegación: sw.js no la toca
+      if (r.ok || aMano) return location.reload();
+    } catch { if (aMano) return location.reload(); }
+    boton.removeAttribute('aria-busy');
+    boton.textContent = x.reintentar;
+  }
+  boton.addEventListener('click', () => probar(true));
+  setInterval(() => { if (document.visibilityState === 'visible') probar(false); }, CADA_MS);
+</script>
+</body>
+</html>
