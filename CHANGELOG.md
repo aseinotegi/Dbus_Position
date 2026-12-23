@@ -4,6 +4,16 @@ Versiones 0.x mientras el producto no esté lanzado (la 1.0.0 será el lanzamien
 tiene su etiqueta en Git (`git checkout v0.9.0`). Lo que cambia cada día, con más detalle, está en
 [docs/diario.md](docs/diario.md); lo pendiente, en [docs/oportunidades.md](docs/oportunidades.md).
 
+## [0.105.0] · 23/12/2026 · Al abrir la app, la G de Garaiz mientras carga el mapa
+
+**Qué cambia:**
+- Al abrir la app, la G de Garaiz sube desde abajo y su aguja gira como la de un reloj mientras el mapa se carga detrás.
+- Cuando el mapa está listo, el ojo de la G se abre en un círculo que crece y deja ver todo ya cargado.
+- No añade espera: dura como mínimo 0,7 s, para que no parpadee, y como mucho 4,5 s, aunque el mapa no haya terminado.
+- Con «reducir movimiento» activado en el móvil, la G queda quieta y desaparece con un fundido.
+
+**Por qué:** una entrada propia y cuidada en lugar de una pantalla a medio cargar (#545, idea del director).
+
 ## [0.104.5] · 23/12/2026 · Los datos fijos ya no pasan de medianoche ni se guardan dos horas
 
 **Qué cambia:**
