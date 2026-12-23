@@ -119,7 +119,7 @@ class TestCacheControl(Base):
         for ruta in ('/api/lineas', '/api/rutas', '/api/recorrido?shape=s1'):
             codigo, cab, _ = self.pedir(ruta)
             self.assertEqual(codigo, 200, ruta)
-            self.assertRegex(cab['Cache-Control'], r'^public, max-age=\d+$', ruta)
+            self.assertEqual(cab['Cache-Control'], 'public, max-age=60, s-maxage=3600', ruta)
             self.assertTrue(cab['ETag'], ruta)
             codigo, cab2, cuerpo = self.pedir(ruta, {'If-None-Match': cab['ETag']})
             self.assertEqual((codigo, cuerpo), (304, b''), f'{ruta}: el cliente ya lo tiene')
@@ -146,14 +146,20 @@ class TestCacheControl(Base):
             self.assertEqual(cab['Cache-Control'], 'no-store', ruta)
 
     def test_capas_del_planificador_publicas_y_pedidas_una_vez(self):
+        from operadores.dbus.backend.mapa import respuestas as rs
+        mediodia = Reloj(datetime(2026, 12, 22, 12, 0, tzinfo=ZoneInfo('Europe/Madrid')))
+        parche = patch.object(rs, 'datetime', mediodia.fecha)     # lejos de medianoche: sin depender de la hora
+        parche.start()
+        self.addCleanup(parche.stop)
         for ruta in ('/api/plan/vias', '/api/plan/bidegorris', '/api/plan/paradas', '/api/plan/lineas?grupo=dbus&dias=7',
                      '/api/plan/estaciones?grupo=renfe'):
             for _ in range(3):
                 codigo, cab, _ = self.pedir(ruta)
                 self.assertEqual(codigo, 200, ruta)
-                self.assertRegex(cab['Cache-Control'], r'^public, max-age=\d+$', ruta)
+                self.assertRegex(cab['Cache-Control'], r'^public, max-age=\d+, s-maxage=\d+$', ruta)
                 self.assertTrue(cab['ETag'], ruta)
-                self.assertLessEqual(int(cab['Cache-Control'].rsplit('=', 1)[1]), 3600, ruta)
+                navegador, cdn = (int(x.split('=')[1]) for x in cab['Cache-Control'].split(', ')[1:])
+                self.assertLessEqual((navegador, cdn), (60, 3600), ruta)
         for ruta in ('vias', 'bidegorris', 'paradas', 'lineas', 'estaciones'):
             self.assertEqual(self.plan.veces(ruta), 1, f'{ruta}: el mapa la guarda y no la vuelve a pedir')
 
@@ -178,7 +184,93 @@ class TestCacheControl(Base):
         self.assertEqual(rs.max_age_fijo(True, tarde), 600, 'lo del día caduca a medianoche')
         self.assertEqual(rs.max_age_fijo(False, tarde), 3600)
         casi = datetime(2026, 12, 22, 23, 59, 50, tzinfo=ZoneInfo('Europe/Madrid'))
-        self.assertEqual(rs.max_age_fijo(True, casi), 60, 'al menos un minuto')
+        self.assertEqual(rs.max_age_fijo(True, casi), 10, 'nunca más allá de medianoche (#548)')
+
+
+class Reloj:
+    """Reloj simulado: el monótono de la caché y la hora de Madrid avanzan juntos (``fecha`` sustituye a
+    ``datetime`` en ``respuestas``, que es de donde sale la medianoche)."""
+
+    def __init__(self, inicio):
+        self.t = inicio
+        reloj = self
+
+        class Fecha(datetime):
+            @classmethod
+            def now(cls, tz=None):
+                return reloj.t.astimezone(tz) if tz else reloj.t
+        self.fecha = Fecha
+
+    def monotono(self):
+        return self.t.timestamp()
+
+    def avanzar(self, **kw):
+        from datetime import timedelta
+        self.t += timedelta(**kw)
+
+
+class _ConReloj:
+    def setUp(self):
+        from operadores.dbus.backend.mapa import respuestas as rs
+        self.reloj = Reloj(datetime(2026, 12, 22, 23, 0, tzinfo=ZoneInfo('Europe/Madrid')))
+        parche = patch.object(rs, 'datetime', self.reloj.fecha)
+        parche.start()
+        self.addCleanup(parche.stop)
+        self.cache = rs.CacheFijas(reloj=self.reloj.monotono)
+        self.pedidas = 0
+
+    def pedir(self):
+        self.pedidas += 1
+        return 200, b'{"lineas": []}', {}
+
+    def cache_control(self, del_dia):
+        codigo, _, cache, _ = self.cache.obtener(('lineas', ()), self.pedir, del_dia=del_dia)
+        self.assertEqual(codigo, 200)
+        return dict(x.split('=') for x in cache.split(', ')[1:])
+
+
+class TestCacheFijasConElTiempoQueQueda(_ConReloj, unittest.TestCase):
+    """#548: la copia guardada sale con lo que le queda, no con lo que tenía al pedirla al planificador."""
+
+    def test_lo_del_dia_guardado_a_las_23_sale_a_las_23_59_con_un_minuto(self):
+        self.assertEqual(self.cache_control(True), {'max-age': '60', 's-maxage': '3600'})
+        self.reloj.avanzar(minutes=59)
+        cc = self.cache_control(True)
+        self.assertEqual(self.pedidas, 1)                              # la misma copia, del mapa
+        self.assertLessEqual(int(cc['s-maxage']), 60)
+        self.assertLessEqual(int(cc['max-age']), int(cc['s-maxage']))
+        self.reloj.avanzar(minutes=1, seconds=5)                       # 00:00:05: ya es otro día
+        self.assertEqual(self.cache_control(True).get('s-maxage'), '3600')
+        self.assertEqual(self.pedidas, 2)
+
+    def test_mapa_mas_cloudflare_no_pasa_de_una_hora(self):
+        self.reloj.t = self.reloj.t.replace(hour=10)
+        self.cache_control(False)
+        self.reloj.avanzar(minutes=50)
+        cc = self.cache_control(False)
+        self.assertEqual((cc.get('s-maxage'), cc.get('max-age')), ('600', '60'))   # 50 min en el mapa + 10 en Cloudflare
+        self.reloj.avanzar(minutes=10)
+        self.assertEqual(self.cache_control(False).get('s-maxage'), '3600')    # caducó: se pide otra vez
+        self.assertEqual(self.pedidas, 2)
+
+
+class TestCacheFijasGuardas(_ConReloj, unittest.TestCase):
+    """Lo que no cambia con #548, y el último segundo del día."""
+
+    def test_un_error_no_se_guarda(self):
+        def falla():
+            self.pedidas += 1
+            return 503, b'{}', {'Retry-After': '30'}
+        for _ in range(2):
+            codigo, _, cache, extra = self.cache.obtener(('vias', ()), falla, del_dia=False)
+            self.assertEqual((codigo, cache, extra), (503, 'no-store', {'Retry-After': '30'}))
+        self.assertEqual(self.pedidas, 2)
+
+    def test_en_el_ultimo_segundo_del_dia_no_se_guarda(self):
+        self.reloj.t = self.reloj.t.replace(minute=59, second=59, microsecond=500000)
+        self.assertEqual(self.cache_control(True), {'max-age': '0', 's-maxage': '0'})
+        self.cache_control(True)
+        self.assertEqual(self.pedidas, 2)
 
 
 class TestErroresNuncaPublicos(Base):

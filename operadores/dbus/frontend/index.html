@@ -36,6 +36,16 @@
   <link rel="stylesheet" href="estilo.css">
 </head>
 <body>
+<!-- #545: la G de Garaiz mientras carga el mapa. Se pinta con el HTML y el CSS, antes de cualquier JavaScript; arranque.js la quita cuando
+     el fondo y los datos están (mínimo corto, para que no parpadee). Si el JavaScript no llega, el CSS la quita solo a los 6 s. Solo
+     adorno: el lector de pantalla no la ve y no tiene nada que reciba el foco. La aguja (garaiz, «a tiempo») da vueltas como un reloj; va en
+     su propio SVG para girar en la tarjeta gráfica, sin repintar nada mientras el mapa carga -->
+<div class="arranque" id="arranque" aria-hidden="true">
+  <div class="arranque-g">
+    <svg viewBox="0 0 120 120" width="112" height="112" fill-rule="evenodd" focusable="false"><path fill="#003F40" d="M59 12H100Q103 12 103 15V75C103 96 89 108 68 108H18Q15 108 15 105V100Q15 87 28 87C43 87 49 90 63 90Q84 90 84 73C78 79 68 82 56 82C33 82 18 67 18 47C18 27 34 12 59 12Z M83 47A23 23 0 1 1 37 47A23 23 0 1 1 83 47Z"/></svg>
+    <svg class="arranque-aguja" viewBox="0 0 120 120" width="112" height="112" focusable="false"><path fill="#009DFF" d="M62.6754 39.9934L69.6 34.8A4 4 0 0 1 74.4 41.2L67.4754 46.3934A7.5 7.5 0 1 1 62.6754 39.9934Z"/></svg>
+  </div>
+</div>
 <div class="app">
   <!-- Marca propia (no es una app oficial: el logo institucional solo con permiso) -->
   <header class="cabecera">

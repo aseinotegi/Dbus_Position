@@ -18,6 +18,11 @@ Máximo 80 líneas: lo viejo se borra y lo repetido se junta. Leer también `com
 - **«aprox.»** (#537, director 22/12): Renfe en directo a ≥ 10 min. Regla en `APROX`/`esAprox`/`htmlAprox` (carga.js: no crea ciclos); ficha,
   Cerca/Tus paradas, el tic la quita al bajar de 10 (`.aprox[hidden]`) e «Ir» (`horaAprox`: grupo por `desde.id` «renfe…», el tramo no trae
   `grupo`; la llegada, si algún tren llega lejos). El lector oye «aproximadamente» (`.sr`), la vista «aprox.»; en «Ir» el `aprox` es otra cosa (zona).
+- **Entrada de la G** (#545): `#arranque` en index.html (antes de todo script, `aria-hidden`) y `arranque.js`: se va con `avisarListo('fondo')`
+  (mapa.js, `load` de MapLibre u OSM) y `('datos')` (app.js), 700 ms a 4,5 s; el CSS, a los 6 s. Al cargar, solo `transform`/`opacity` (máscara
+  y repintado frenaban el fondo en la Raspberry); medir main y rama alternando el orden.
+- **Sin servidor** (#546): `sw.js` solo responde a navegaciones; con 5xx/52x o sin red, `sin-servidor.html` (todo dentro, textos en su `TEXTOS`).
+  No guarda nada más. `VERSION` = huella de la página (prueba). Solo fuera de localhost (`globalThis.isSecureContext`: el arnés vm no lo tiene).
 - **Idioma sin recarga** (#400): `cambiarIdioma` retraduce lo fijo (`fijos`) y lanza `garaiz:idioma`; cada vista repinta lo suyo. Textos
   en `i18n-eu.js`/`i18n-en.js` (misma clave en los dos; arneses: `vm` con `EU`/`EN`). Festivo estimado (#500): `htmlFestivoEstimado`.
 - **Líneas, #391**: «Cerca de ti» bajo Horarios. Cada parada de «Todas las paradas» → `verLineaEnMapa(d, 'completo', { parada })`,
@@ -64,17 +69,12 @@ Máximo 80 líneas: lo viejo se borra y lo repetido se junta. Leer también `com
 - Dar por buena una franja de «dos líneas» que se parte donde cae el ancho (#465, probador): «(×10)» abría la línea de «de ahora». Lo que
   son dos frases va en dos bloques y el humo mira cada uno (320, 360, 390). Y medir en el navegador del humo, no con una fuente supuesta.
   Ocultar el «·» al lector (`aria-hidden`) sin dejarle una pausa (#465, revisor): oía «(×10)Horas». `.sr` con «. » y `aria_snapshot()` en el humo.
-- Escribir «no probado en un móvil real» por lo que dicen Q24/Q27 (que hablan de las pruebas del equipo): el director la probó en su
-  iPhone (diario, v0.67.13). Cada afirmación sobre lo que se ha probado se contrasta con `docs/diario.md` (#388, probador).
-- `min-height` en enlaces del texto (#312) o en `li` (#382) separa líneas y deja huecos: relleno con margen negativo (`padding: 11px 6px;
-  margin: -11px -6px`) y margen igual entre `li`; el humo mide el hueco entre el **texto** de cada `li`, no su caja.
+- `min-height` en enlaces (#312) o `li` (#382) deja huecos: relleno con margen negativo; el humo mide el hueco entre textos, no cajas.
 - Un `summary` con `padding: 11px 0` mide 40 px (#404): todo desplegable, `min-height: 44px` y flex (el ▸, a mano con `::before`); toda
   tabla, en caja con `overflow-x: auto`, medida con y sin Texto grande a 360 y 390 (#404, probador: en eu movía de lado toda Info).
 - El pie del mapa seguía en castellano tras cambiar de idioma (#403): lo que pinta Leaflet (o un innerHTML que se rehace) escucha
   `garaiz:idioma` (`removeAttribution`/`addAttribution`); el castellano se vigila **después** del cambio (`castellano_tras_cambio`).
-- Decir «todas las placas» y dejar cinco con blanco fijo (#270): las filas con `.num` usan `varsPlaca`; buscar `style="--c:` y
-  `color: #fff` junto a `var(--c)`. Los datos del humo traen colores difíciles (la 29, `#ef6c00`), o axe no los ve. Y nada en «Pendientes»
-  que contradiga el arreglo: si cambia la tinta de una línea, cambian todas las pantallas que la pintan.
-- Pensar solo en el móvil: a ≥ 900 px el asa sin `aria-expanded` ni foco (#270, `ponerAsa`); «en este móvil» y «Toca» en el
-  ordenador (#331 «dispositivo», #446 «Pulsa»). Un icono solo (⤢) no se entiende: texto visible y casilla (#415, Favoritos).
-- Lo que se ve a la vez sale del mismo cálculo (#201: `destinoDelSentido`; #480: un solo `textoDia` para Horarios, Ir y búhos). Al quitar una prueba, mover lo que protegía (#449). Pasos de un sistema, de fuentes actuales (#417: iOS 26 esconde Compartir en «⋯»).
+- «Todas las placas» con cinco en blanco fijo (#270): las filas con `.num` usan `varsPlaca` (buscar `style="--c:`); el humo, con colores
+  difíciles (la 29, `#ef6c00`), o axe no los ve.
+- Pensar solo en el móvil: a ≥ 900 px el asa sin foco (#270); «Toca» en el ordenador (#446). Un icono solo (⤢) no se entiende (#415).
+- Lo probado se contrasta con `docs/diario.md` antes de afirmarlo (#388). Lo que se ve a la vez sale del mismo cálculo (#201: `destinoDelSentido`; #480: un solo `textoDia` para Horarios, Ir y búhos). Al quitar una prueba, mover lo que protegía (#449). Pasos de un sistema, de fuentes actuales (#417: iOS 26 esconde Compartir en «⋯»).

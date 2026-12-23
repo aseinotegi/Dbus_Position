@@ -1,5 +1,6 @@
 /* El mapa de Leaflet: creación, fondo (vectorial de OpenFreeMap o propio; OpenStreetMap si falla), créditos, panes
    y los ajustes que dependen del zoom. Recibe Leaflet y lo que toca de la página para poder probarse desde Node. */
+import { avisarListo } from './arranque.js';
 import { largoVehiculo } from './util.js';
 
 const ESTILOS = { claro: 'https://tiles.openfreemap.org/styles/positron', color: 'https://tiles.openfreemap.org/styles/liberty' };
@@ -63,7 +64,9 @@ async function usarFondoPropio(estilo) {
 }
 
 async function ponerFondo(L, mapa, params) {
-  const fondoOsm = () => L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '© OpenStreetMap' }).addTo(mapa);
+  // #545: el fondo cuenta como listo con su primera pintada completa (o sus teselas con error: la entrada no espera a lo que no llega)
+  const fondoOsm = () => L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '© OpenStreetMap' })
+    .once('load', () => avisarListo('fondo')).addTo(mapa);
   const fondo = params.get('fondo') || 'color';
   if (fondo === 'osm' || !L.maplibreGL) return fondoOsm();
   try {
@@ -71,7 +74,8 @@ async function ponerFondo(L, mapa, params) {
     if (!re.ok) throw new Error(`HTTP ${re.status}`);
     const estilo = sinComercios(await re.json());
     await usarFondoPropio(estilo);
-    L.maplibreGL({ style: estilo, attribution: CREDITO }).addTo(mapa);
+    const capa = L.maplibreGL({ style: estilo, attribution: CREDITO }).addTo(mapa), gl = capa.getMaplibreMap?.();
+    if (gl) gl.once('load', () => avisarListo('fondo')); else avisarListo('fondo');      // si no llega, el máximo de arranque.js
   } catch (e) {
     console.warn('Fondo vectorial no disponible; se usa OpenStreetMap', e);
     fondoOsm();

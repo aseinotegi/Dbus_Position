@@ -4,6 +4,34 @@ Versiones 0.x mientras el producto no esté lanzado (la 1.0.0 será el lanzamien
 tiene su etiqueta en Git (`git checkout v0.9.0`). Lo que cambia cada día, con más detalle, está en
 [docs/diario.md](docs/diario.md); lo pendiente, en [docs/oportunidades.md](docs/oportunidades.md).
 
+## [0.105.1] · 23/12/2026 · Pantalla propia de Garaiz cuando el servidor no responde
+
+**Qué cambia:**
+- Si el servidor no responde (la Raspberry caída, sin red hasta ella o un error de Cloudflare), quien ya abrió la app alguna vez ve una pantalla de Garaiz con «El servidor no está disponible ahora mismo», en lugar de la de Cloudflare o la del navegador.
+- La pantalla tiene un botón «Reintentar», vuelve a intentarlo sola cada 30 s y está en castellano, euskera e inglés.
+- La app y sus datos no se guardan en el móvil: una versión nueva se ve a la primera.
+
+**Por qué:** una caída no debe parecer una página rota de otra empresa (#546, idea del director). Quien entra por primera vez con el servidor caído sigue viendo la página de Cloudflare: eso solo se cambia allí.
+
+## [0.105.0] · 23/12/2026 · Al abrir la app, la G de Garaiz mientras carga el mapa
+
+**Qué cambia:**
+- Al abrir la app, la G de Garaiz sube desde abajo y su aguja gira como la de un reloj mientras el mapa se carga detrás.
+- Cuando el mapa está listo, el ojo de la G se abre en un círculo que crece y deja ver todo ya cargado.
+- No añade espera: dura como mínimo 0,7 s, para que no parpadee, y como mucho 4,5 s, aunque el mapa no haya terminado.
+- Con «reducir movimiento» activado en el móvil, la G queda quieta y desaparece con un fundido.
+
+**Por qué:** una entrada propia y cuidada en lugar de una pantalla a medio cargar (#545, idea del director).
+
+## [0.104.5] · 23/12/2026 · Los datos fijos ya no pasan de medianoche ni se guardan dos horas
+
+**Qué cambia:**
+- Las paradas y líneas «de hoy» (por ejemplo los búhos) caducan a medianoche. Antes, por la caché de Cloudflare, podían seguir siendo las del día anterior hasta casi la una.
+- Lo fijo se guarda como mucho una hora en total, sumando el servidor y Cloudflare, y no dos.
+- El navegador vuelve a preguntar cada minuto como mucho, así que una purga de Cloudflare le llega enseguida.
+
+**Por qué:** lo encontró operacion al revisar las reglas de caché que el director activó el 23/12 (#519, #548).
+
 ## [0.104.4] · 22/12/2026 · Las horas lejanas de Renfe llevan «aprox.»
 
 **Qué cambia:**

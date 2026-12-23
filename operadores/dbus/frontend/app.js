@@ -5,6 +5,7 @@
 import { leerLS } from './util.js';
 import { REFRESCO_MS, REFRESCO_CERCA_MS, crearEstado } from './estado.js';
 import { crearMapa, crearRejillas, ZOOM_MIN_VIAJE } from './mapa.js';
+import { avisarListo } from './arranque.js';
 import { crearFocoMapa } from './focomapa.js';
 import { iniciarInformacion } from './informacion.js';
 import { crearDatos } from './datos.js';
@@ -260,7 +261,7 @@ lm.ajustarParadasVisibles();
     if (!r.ok) throw new Error(`HTTP ${r.status}`);
     estado.rutas = await r.json();
   } catch { estado.rutas = []; }
-  await datos.refrescar();
+  await datos.refrescar().finally(() => avisarListo('datos'));     // #545: la G se va con el fondo y la primera lectura
   cargarFavoritas();
   pintarChips();
   trazados.cargarTrazados();
@@ -289,6 +290,8 @@ globalThis.addEventListener('garaiz:idioma', () => {
 // Información: cuarta pestaña de la barra (también desde los créditos); «ES ▾» en la cabecera y la fila de idiomas cambian el idioma
 iniciarInformacion({ abrirVista });
 bici.iniciar();
+// #546: pantalla propia si el servidor no responde (sw.js); no en localhost (humo, desarrollo y Capacitor, que lleva la app dentro)
+if (globalThis.isSecureContext && !/^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname)) globalThis.navigator?.serviceWorker?.register('sw.js').catch(() => {});
 
 // app.js es un módulo: lo que usa planifica.js (otro módulo, sin importar este) se publica aquí
 Object.assign(window, { mapa, estado, cambiarTab, alternarHoja, limitarAlFondo, Chincheta, cerca, ponerHoja: (pos) => hoja.ponerPos(pos),

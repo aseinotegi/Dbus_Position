@@ -7,6 +7,36 @@ Lo que hacemos cada día, con sus cifras y decisiones. Lo más reciente, arriba.
 [CHANGELOG.md](../CHANGELOG.md); pendientes y oportunidades en [oportunidades.md](oportunidades.md); calendario en
 [plan-maestro.md](plan-maestro.md).
 
+## 23/12/2026 — Pantalla propia de Garaiz cuando el servidor no responde (0.105.1, #552)
+
+- **#546 / #552 (0.105.1).** frontend-fichas.
+  - `sw.js` mínimo: solo actúa en las navegaciones ante un 5xx, un 52x o la falta de red, y solo guarda `sin-servidor.html`. La versión lleva la huella de la página. No se registra en localhost, así que no afecta a la CI ni a Capacitor.
+  - Tres pruebas con un service worker falso; «Falla antes del arreglo» en verde (ejecución 51292749513). Humo con el origen caído simulado (502, 521 y conexión cortada) en tres lenguas.
+  - Queda:
+    - la primera visita con el servidor caído (Cloudflare, lo decide el director);
+    - la pantalla dentro del paquete de Capacitor cuando exista;
+    - la propuesta de `"id": "/"` en el manifiesto.
+
+## 23/12/2026 — Al abrir la app, la G de Garaiz mientras carga el mapa (0.105.0, #550)
+
+- **#545 / #550 (0.105.0).** frontend-fichas.
+  - SVG en `index.html` antes de cualquier script y sin bibliotecas. Se quita con el fondo pintado y la primera lectura de vehículos; mínimo 700 ms, máximo 4,5 s, y el CSS la quita a los 6 s si el JavaScript no llega. `aria-hidden`.
+  - Tiempo hasta ver el mapa, mediana de 8 vueltas en la Raspberry: main 6,32 s, rama 6,30 s. Una primera versión retrasaba 0,6 s y se corrigió animando solo `transform` y `opacity`.
+  - Dos pruebas con reloj falso; «Falla antes del arreglo» en verde (ejecución 51290539683). Sin probar en un móvil real.
+
+## 23/12/2026 — Los datos fijos ya no pasan de medianoche ni se guardan dos horas (0.104.5, #551)
+
+- **#548 / #551 (0.104.5).** backend-datos.
+  - Fallo encontrado por operacion al revisar las reglas de caché de Cloudflare (#519): `CacheFijas` servía la copia guardada con el `max-age` que tenía al pedirla. Eso alargaba lo «de hoy» hasta casi la 01:00 y lo fijo hasta 2 h (1 h en el mapa más 1 h en Cloudflare).
+  - Ahora cada copia sale con el tiempo que le queda, `public, max-age=60, s-maxage=<restante>`. En el último segundo del día no se guarda nada. Los errores siguen con `no-store`.
+  - Seis pruebas con reloj simulado; «Falla antes del arreglo» en verde (ejecución 51290808127).
+- **Revisión de la caché de Cloudflare (#519), sin PR.**
+  - Desde fuera, todo como lo vio el director. Nada de lo guardado depende de la persona.
+  - Propuestas al director: purgar tras un despliegue de día, un token solo de purga si quiere que lo haga el guion, guardar unos segundos vehículos, bici y avisos (pendiente de que lo decida) y pasar a 301 la redirección del dominio antiguo.
+  - Prueba de carga desde fuera preparada, sin lanzar.
+- **Repositorio privado aparcado** por decisión del director (#444, 23/12). Lo que faltaría queda anotado en el issue; #444 cerrado.
+- **Nuevas tareas del director (23/12):** #545 (animación de la G al abrir), #546 (pantalla propia de servidor no disponible) y #547 (vigilante de contenedores con aviso por correo).
+
 ## 22/12/2026 — Las horas lejanas de Renfe llevan «aprox.» (0.104.4, #544)
 
 - **#537 aprox. / #544 (0.104.4).** frontend-fichas.
