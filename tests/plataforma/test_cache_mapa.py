@@ -146,6 +146,11 @@ class TestCacheControl(Base):
             self.assertEqual(cab['Cache-Control'], 'no-store', ruta)
 
     def test_capas_del_planificador_publicas_y_pedidas_una_vez(self):
+        from operadores.dbus.backend.mapa import respuestas as rs
+        mediodia = Reloj(datetime(2026, 12, 22, 12, 0, tzinfo=ZoneInfo('Europe/Madrid')))
+        parche = patch.object(rs, 'datetime', mediodia.fecha)     # lejos de medianoche: sin depender de la hora
+        parche.start()
+        self.addCleanup(parche.stop)
         for ruta in ('/api/plan/vias', '/api/plan/bidegorris', '/api/plan/paradas', '/api/plan/lineas?grupo=dbus&dias=7',
                      '/api/plan/estaciones?grupo=renfe'):
             for _ in range(3):
