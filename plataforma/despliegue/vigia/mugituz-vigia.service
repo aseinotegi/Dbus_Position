@@ -1,0 +1,18 @@
+[Unit]
+Description=Vigía de contenedores de Garaiz: revisa producción y avisa por correo (#547)
+After=docker.service network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+# as ya maneja Docker en producción; el vigía no necesita más
+User=as
+Group=as
+# La configuración del correo (root, 0600) solo llega a este servicio, en $CREDENTIALS_DIRECTORY
+LoadCredential=vigia.env:/etc/mugituz-vigia/vigia.env
+ExecStart=/usr/local/sbin/mugituz-vigia revisar
+# Menos que el intervalo del temporizador: una revisión colgada no se solapa con la siguiente
+TimeoutStartSec=4min
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectSystem=full

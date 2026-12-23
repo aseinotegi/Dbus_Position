@@ -1,6 +1,11 @@
+import io
 import json
+import re
+import shutil
+import subprocess
 import tempfile
 import unittest
+from unittest import mock
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
@@ -574,3 +579,365 @@ class TestCargaRed(unittest.TestCase):
                  'veth1a: 7 1 0 0 0 0 0 0 7 1 0 0 0 0 0 0\n'
                  '   wg0: 7 1 0 0 0 0 0 0 7 1 0 0 0 0 0 0\n')
         self.assertEqual(_carga().red_bytes(texto), (1010, 5020))
+
+
+# ---------------------------------------------------------------- vigía de contenedores fuera de Docker (#547)
+
+RUTA_VIGIA = Path(__file__).resolve().parents[2] / 'plataforma' / 'despliegue' / 'vigia'
+CORREO = {'VIGIA_SMTP_SERVIDOR': 'smtp.ejemplo.org', 'VIGIA_SMTP_PUERTO': '587', 'VIGIA_SMTP_USUARIO': 'avisos@ejemplo.org',
+          'VIGIA_SMTP_CLAVE': 'clave-de-aplicacion', 'VIGIA_CORREO_PARA': 'director@ejemplo.org'}
+PERMANENTES = ('postgres', 'backend', 'dbus', 'dbus-mapa', 'fondo-mapa', 'copias')
+
+
+def importar_vigia():
+    import importlib
+    return importlib.import_module('plataforma.despliegue.vigia.mugituz_vigia')
+
+
+class Raspberry:
+    """Docker, la web pública, el reloj, el correo y el móvil simulados para el vigía."""
+
+    def __init__(self, mv, cfg, correo=CORREO, tema=None):
+        self.mv, self.cfg = mv, cfg
+        self.reloj = AHORA
+        self.conf_correo = dict(correo or {})
+        self.contenedores = {n: {'State': 'running', 'Health': 'healthy', 'ExitCode': 0} for n in PERMANENTES}
+        self.contenedores['preparar-bd'] = {'State': 'exited', 'Health': '', 'ExitCode': 0}
+        self.extra = []  # filas sueltas de `compose ps` (p. ej. un `compose run`)
+        self.web = {url: (200, '{"ok": true}' if url.endswith('/salud') else '<title>Garaiz · Gipuzkoa</title>')
+                    for url, _ in cfg.web}
+        self.docker_roto = False
+        self.correo_falla = False
+        self.correos, self.moviles, self.registro = [], [], []
+        if tema:
+            (cfg.repo / '.env').write_text(f'AVISOS_NTFY={tema}\n')
+
+    def orden(self, *args, timeout=60):
+        if self.docker_roto:
+            raise self.mv.Fallo('docker compose config: Cannot connect to the Docker daemon')
+        if args[:3] == ('docker', 'compose', 'config'):
+            servicios = {n: {'restart': 'unless-stopped', 'healthcheck': {'interval': '30s'}} for n in PERMANENTES}
+            servicios['fondo-mapa']['healthcheck'] = {'interval': '30m0s'}
+            servicios['copias']['healthcheck'] = {'interval': '5m0s'}
+            servicios['preparar-bd'] = {'restart': 'no'}
+            return json.dumps({'services': servicios})
+        if args[:3] == ('docker', 'compose', 'ps'):
+            filas = [{'Service': n, **c} for n, c in self.contenedores.items()] + self.extra
+            return '\n'.join(json.dumps(f) for f in filas)
+        raise AssertionError(f'orden inesperada: {args}')
+
+    def http(self, url, timeout=20):
+        return self.web[url]
+
+    def ahora(self):
+        return self.reloj
+
+    def registrar(self, texto):
+        self.registro.append(texto)
+
+    def credenciales(self):
+        return dict(self.conf_correo)
+
+    def correo(self, conf, asunto, cuerpo):
+        if self.correo_falla:
+            return False
+        self.correos.append((asunto, cuerpo))
+        return True
+
+    def movil(self, tema, asunto, cuerpo, urgente):
+        self.moviles.append((asunto, urgente))
+        return True
+
+    def ronda(self, minutos=5):
+        self.mv.revisar(self)
+        self.reloj += timedelta(minutes=minutos)
+
+
+class VigiaBase(unittest.TestCase):
+    def setUp(self):
+        self.mv = importar_vigia()
+        self.tmp = tempfile.TemporaryDirectory()
+        raiz = Path(self.tmp.name)
+        for carpeta in ('repo', 'estado', 'despliegue'):
+            (raiz / carpeta).mkdir()
+        self.cfg = self.mv.Config(repo=raiz / 'repo', estado=raiz / 'estado', despliegue=raiz / 'despliegue',
+                                  entorno=raiz / 'vigia.env')
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def raspberry(self, **kw):
+        return Raspberry(self.mv, self.cfg, **kw)
+
+    def estado(self):
+        return json.loads((self.cfg.estado / 'estado.json').read_text())
+
+
+class TestVigiaContenedores(VigiaBase):
+    def test_contenedor_caido_avisa_a_la_segunda_revision_y_una_sola_vez(self):
+        r = self.raspberry()
+        r.contenedores['dbus'] = {'State': 'exited', 'Health': '', 'ExitCode': 137}
+        r.ronda()
+        self.assertEqual(r.correos, [], 'un fallo de una sola revisión no avisa')
+        r.ronda()
+        self.assertEqual(len(r.correos), 1)
+        asunto, cuerpo = r.correos[0]
+        self.assertEqual(asunto, 'Garaiz: problema en producción')
+        self.assertIn('Contenedor dbus: exited (código 137)', cuerpo)
+        r.ronda()
+        r.ronda()
+        self.assertEqual(len(r.correos), 1, 'mientras sigue, no repite cada 5 minutos')
+
+    def test_contenedor_unhealthy_avisa(self):
+        r = self.raspberry()
+        r.contenedores['backend']['Health'] = 'unhealthy'
+        r.ronda()
+        r.ronda()
+        self.assertEqual(len(r.correos), 1)
+        self.assertIn('Contenedor backend: unhealthy', r.correos[0][1])
+
+    def test_recuperado_avisa_de_que_se_resolvio_y_olvida_el_fallo(self):
+        r = self.raspberry()
+        r.contenedores['dbus-mapa']['Health'] = 'unhealthy'
+        r.ronda()
+        r.ronda()
+        r.contenedores['dbus-mapa']['Health'] = 'healthy'
+        r.ronda()
+        self.assertEqual([a for a, _ in r.correos], ['Garaiz: problema en producción', 'Garaiz: resuelto'])
+        self.assertIn('Contenedor dbus-mapa: unhealthy (duró unos 10 min)', r.correos[1][1])
+        self.assertEqual(self.estado()['activas'], {})
+        r.ronda()
+        self.assertEqual(len(r.correos), 2)
+
+    def test_web_caida_o_sin_la_app_avisa(self):
+        r = self.raspberry()
+        salud, portada = (u for u, _ in self.cfg.web)
+        r.web[salud] = (502, '')
+        r.web[portada] = (200, '<h1>Error 1033</h1>')
+        r.ronda()
+        r.ronda()
+        cuerpo = r.correos[0][1]
+        self.assertIn(f'Web pública {salud}: responde 502', cuerpo)
+        self.assertIn(f'Web pública {portada}: responde 200 sin «Garaiz»', cuerpo)
+        r.web[salud] = (0, 'URLError')
+        r.ronda()
+        self.assertEqual(len(r.correos), 1)  # sigue caída, ahora sin respuesta: es el mismo fallo
+        self.assertIn('sin respuesta (URLError)', self.estado()['activas'][f'web:{salud}']['texto'])
+
+    def test_fallo_puntual_no_avisa_ni_deja_rastro(self):
+        r = self.raspberry()
+        r.contenedores['postgres']['Health'] = 'unhealthy'
+        r.web[self.cfg.web[0][0]] = (0, 'TimeoutError')
+        r.ronda()
+        r.contenedores['postgres']['Health'] = 'healthy'
+        r.web[self.cfg.web[0][0]] = (200, '{"ok": true}')
+        r.ronda()
+        r.ronda()
+        self.assertEqual((r.correos, r.moviles), ([], []))
+        self.assertEqual(self.estado()['activas'], {})
+
+    def test_recuerda_cada_seis_horas_mientras_dura(self):
+        r = self.raspberry()
+        r.contenedores['dbus']['State'] = 'restarting'
+        for _ in range(12 * 6 + 2):  # algo más de 6 h de revisiones cada 5 min
+            r.ronda()
+        self.assertEqual([a for a, _ in r.correos],
+                         ['Garaiz: problema en producción', 'Garaiz: sigue el problema en producción'])
+        self.assertIn('(desde hace 6 h)', r.correos[1][1])
+
+    def test_correo_que_no_sale_se_reintenta_en_la_siguiente_revision(self):
+        r = self.raspberry()
+        r.contenedores['dbus']['State'] = 'exited'
+        r.correo_falla = True
+        r.ronda()
+        r.ronda()
+        self.assertEqual(r.correos, [])
+        self.assertIs(self.estado()['ultimo_envio']['correo'], False)
+        r.correo_falla = False
+        r.ronda()
+        self.assertEqual([a for a, _ in r.correos], ['Garaiz: problema en producción'])
+        r.contenedores['dbus']['State'] = 'running'
+        r.correo_falla = True
+        r.ronda()
+        r.correo_falla = False
+        r.ronda()
+        self.assertEqual([a for a, _ in r.correos], ['Garaiz: problema en producción', 'Garaiz: resuelto'])
+
+    def test_docker_que_no_responde_avisa(self):
+        r = self.raspberry()
+        r.docker_roto = True
+        r.ronda()
+        r.ronda()
+        self.assertIn('Docker no responde', r.correos[0][1])
+
+    def test_varios_fallos_a_la_vez_van_en_un_solo_correo_y_tambien_al_movil(self):
+        r = self.raspberry(tema='https://ntfy.sh/tema-de-prueba')
+        for n in ('dbus', 'backend', 'dbus-mapa'):
+            r.contenedores[n]['State'] = 'exited'
+        r.ronda()
+        r.ronda()
+        self.assertEqual(len(r.correos), 1)
+        self.assertEqual(r.moviles, [('Garaiz: problema en producción', True)])
+
+    def test_salud_lenta_tarea_de_una_vez_y_compose_run_no_son_fallos(self):
+        r = self.raspberry()
+        r.contenedores['fondo-mapa']['Health'] = 'starting'  # comprobación cada 30 min
+        r.contenedores['copias']['Health'] = 'starting'      # cada 5 min, igual que el vigía
+        r.contenedores['preparar-bd'] = {'State': 'exited', 'Health': '', 'ExitCode': 0}
+        r.extra = [{'Service': 'copias', 'State': 'exited', 'Health': '', 'ExitCode': 0}]  # `compose run copias`
+        r.ronda()
+        r.ronda()
+        self.assertEqual(r.correos, [])
+        self.assertEqual(self.estado()['fallos_ahora'], [])
+        r.contenedores['backend']['Health'] = 'starting'  # salud cada 30 s: arrancando 10 min no es normal
+        r.ronda()
+        r.ronda()
+        self.assertIn('Contenedor backend: sigue arrancando (starting)', r.correos[0][1])
+
+    def test_servicio_permanente_que_no_existe_avisa(self):
+        r = self.raspberry()
+        del r.contenedores['copias']
+        r.ronda()
+        r.ronda()
+        self.assertIn('Contenedor copias: no existe', r.correos[0][1])
+
+    def test_durante_el_despliegue_nocturno_no_revisa_ni_cuenta(self):
+        r = self.raspberry()
+        en_curso = {'resultado': 'en curso', 'inicio': (AHORA - timedelta(minutes=3)).isoformat()}
+        (self.cfg.despliegue / 'ultimo.json').write_text(json.dumps(en_curso))
+        r.contenedores['dbus']['Health'] = 'starting'
+        r.ronda()
+        r.ronda()
+        self.assertEqual(r.correos, [])
+        self.assertFalse((self.cfg.estado / 'estado.json').exists())
+        # Un «en curso» de hace más de 4 h es un despliegue muerto: entonces sí revisa
+        en_curso['inicio'] = (AHORA - timedelta(hours=5)).isoformat()
+        (self.cfg.despliegue / 'ultimo.json').write_text(json.dumps(en_curso))
+        r.ronda()
+        r.ronda()
+        self.assertEqual(len(r.correos), 1)
+
+    def test_sin_correo_configurado_no_falla_y_lo_dice(self):
+        r = self.raspberry(correo={})
+        r.contenedores['dbus']['State'] = 'exited'
+        r.ronda()
+        r.ronda()
+        self.assertEqual(r.correos, [])
+        self.assertEqual(self.estado()['canales'], {'correo': False, 'movil': False})
+        self.assertTrue(any('AVISO Garaiz: problema en producción' in t for t in r.registro))
+
+
+class TestVigiaCorreo(VigiaBase):
+    def test_probar_manda_un_correo_y_sin_configuracion_lo_dice(self):
+        r = self.raspberry()
+        with mock.patch('sys.stdout', io.StringIO()):
+            self.assertEqual(self.mv.main(['mugituz-vigia', 'probar'], sistema=r), 0)
+        self.assertEqual(r.correos[0][0], 'Garaiz: correo de prueba del vigía')
+        r = self.raspberry(correo={**CORREO, 'VIGIA_SMTP_CLAVE': ''})
+        with mock.patch('sys.stderr', io.StringIO()) as err:
+            self.assertEqual(self.mv.main(['mugituz-vigia', 'probar'], sistema=r), 1)
+        self.assertIn('VIGIA_SMTP_CLAVE', err.getvalue())
+        self.assertEqual(r.correos, [])
+
+    def test_smtp_siempre_con_tls_antes_de_dar_la_clave(self):
+        s = self.mv.Sistema(self.cfg)
+        s.registrar = lambda texto: None
+        llamadas = []
+        smtp = mock.MagicMock()
+        smtp.__enter__.return_value = smtp
+        smtp.starttls.side_effect = lambda **kw: llamadas.append('starttls')
+        smtp.login.side_effect = lambda *a: llamadas.append('login')
+        smtp.send_message.side_effect = lambda m: llamadas.append(('envio', m['To'], m['Subject']))
+        with mock.patch.object(self.mv.smtplib, 'SMTP', return_value=smtp) as plano, \
+                mock.patch.object(self.mv.smtplib, 'SMTP_SSL', return_value=smtp) as cifrado:
+            self.assertTrue(s.correo(CORREO, 'Asunto', 'Cuerpo'))
+            self.assertEqual(llamadas, ['starttls', 'login', ('envio', 'director@ejemplo.org', 'Asunto')])
+            plano.assert_called_once()
+            llamadas.clear()
+            self.assertTrue(s.correo({**CORREO, 'VIGIA_SMTP_PUERTO': '465'}, 'A', 'B'))
+            cifrado.assert_called_once()
+            self.assertEqual(llamadas[0], 'login')  # 465: TLS desde la conexión
+            smtp.starttls.side_effect = self.mv.smtplib.SMTPNotSupportedError('sin STARTTLS')
+            llamadas.clear()
+            self.assertFalse(s.correo(CORREO, 'A', 'B'))
+            self.assertNotIn('login', llamadas, 'sin TLS no se manda la contraseña')
+
+    def test_lee_la_configuracion_que_entrega_systemd_y_si_no_el_fichero(self):
+        self.cfg.entorno.write_text('VIGIA_SMTP_SERVIDOR=desde-fichero\n')
+        s = self.mv.Sistema(self.cfg)
+        with mock.patch.dict(self.mv.os.environ, {}, clear=True):
+            self.assertEqual(s.credenciales()['VIGIA_SMTP_SERVIDOR'], 'desde-fichero')
+        credenciales = Path(self.tmp.name) / 'credenciales'
+        credenciales.mkdir()
+        (credenciales / 'vigia.env').write_text('VIGIA_SMTP_SERVIDOR="de-systemd"\n# comentario\n')
+        with mock.patch.dict(self.mv.os.environ, {'CREDENTIALS_DIRECTORY': str(credenciales)}, clear=True):
+            self.assertEqual(s.credenciales()['VIGIA_SMTP_SERVIDOR'], 'de-systemd')
+
+    def test_identifica_la_web_con_el_user_agent_comun(self):
+        from plataforma.comun import identidad
+        self.assertEqual(self.mv.USER_AGENT, identidad.USER_AGENT)
+
+    def test_solo_acepta_sus_ordenes_y_no_revisa_como_root(self):
+        with mock.patch('sys.stderr', io.StringIO()):
+            for argv in (['x'], ['x', 'borrar'], ['x', 'revisar', 'extra']):
+                self.assertEqual(self.mv.main(argv), 64)
+            with mock.patch.object(self.mv.os, 'geteuid', return_value=0):
+                self.assertEqual(self.mv.main(['x', 'revisar']), 64)
+
+
+class TestVigiaInstalacion(VigiaBase):
+    def ejecutar(self, visudo_ok=True):
+        with tempfile.TemporaryDirectory() as tmp:
+            falsos, registro = Path(tmp) / 'bin', Path(tmp) / 'ordenes.log'
+            falsos.mkdir()
+            for orden in ('install', 'chown', 'chmod', 'mv', 'rm', 'systemctl', 'sudo', 'docker', 'visudo', 'id'):
+                especial = {'id': 'case "$*" in "-u") echo 0;; "-nG as") echo "as docker";; esac\n',
+                            'visudo': '' if visudo_ok else 'exit 1\n'}.get(orden, '')
+                (falsos / orden).write_text(f'#!/bin/sh\necho "{orden} $*" >> "{registro}"\n{especial}exit 0\n')
+                (falsos / orden).chmod(0o755)
+            r = subprocess.run(['sh', str(RUTA_VIGIA / 'instalar.sh')], capture_output=True, text=True, timeout=60,
+                               env={'PATH': f'{falsos}:/usr/bin:/bin', 'LANG': 'C.UTF-8'})
+            return r, (registro.read_text() if registro.exists() else '').splitlines()
+
+    def test_instala_guion_temporizador_y_correo_solo_para_root(self):
+        r, ordenes = self.ejecutar()
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertIn('install -o root -g root -m 0600 vigia.env.ejemplo /etc/mugituz-vigia/vigia.env', ordenes)
+        self.assertIn('install -d -o root -g root -m 0700 /etc/mugituz-vigia', ordenes)
+        self.assertIn('chmod 0600 /etc/mugituz-vigia/vigia.env', ordenes)
+        self.assertIn('install -o root -g root -m 0755 mugituz_vigia.py /usr/local/sbin/mugituz-vigia', ordenes)
+        self.assertIn('systemctl enable --now mugituz-vigia.timer', ordenes)
+        self.assertLess(ordenes.index('visudo -cf /etc/sudoers.d/.040_mugituz-vigia.nuevo'),
+                        ordenes.index('mv /etc/sudoers.d/.040_mugituz-vigia.nuevo /etc/sudoers.d/040_mugituz-vigia'))
+        self.assertLess(ordenes.index('install -o root -g root -m 0644 mugituz-vigia.service mugituz-vigia.timer '
+                                      '/etc/systemd/system/'), ordenes.index('systemctl enable --now mugituz-vigia.timer'))
+        self.assertIn('sudo /usr/local/sbin/mugituz-vigia probar', r.stdout)  # sin correo aún: cómo probarlo
+        self.assertFalse([o for o in ordenes if o.startswith('docker')], 'no toca Docker')
+
+    def test_regla_de_sudo_invalida_no_se_activa(self):
+        r, ordenes = self.ejecutar(visudo_ok=False)
+        self.assertNotEqual(r.returncode, 0)
+        self.assertFalse([o for o in ordenes if o.startswith('mv ') or o.startswith('systemctl')])
+
+    def test_servicio_como_as_con_la_credencial_y_cada_cinco_minutos(self):
+        servicio = (RUTA_VIGIA / 'mugituz-vigia.service').read_text()
+        for linea in ('User=as', 'LoadCredential=vigia.env:/etc/mugituz-vigia/vigia.env',
+                      'ExecStart=/usr/local/sbin/mugituz-vigia revisar', 'NoNewPrivileges=yes'):
+            self.assertIn(linea, servicio.splitlines())
+        tope = int(re.search(r'^TimeoutStartSec=(\d+)min$', servicio, re.M).group(1))
+        self.assertIn('OnCalendar=*:0/5', (RUTA_VIGIA / 'mugituz-vigia.timer').read_text().splitlines())
+        self.assertLess(tope, 5, 'una revisión colgada no se solapa con la siguiente')
+        sudoers = (RUTA_VIGIA / 'sudoers').read_text()
+        self.assertNotIn('probar', sudoers)  # solo root lee la contraseña
+        visudo = shutil.which('visudo') or '/usr/sbin/visudo'
+        r = subprocess.run([visudo, '-cf', str(RUTA_VIGIA / 'sudoers')], capture_output=True, text=True)
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+
+    def test_el_ejemplo_de_configuracion_no_lleva_secretos(self):
+        valores = {}
+        for linea in (RUTA_VIGIA / 'vigia.env.ejemplo').read_text().splitlines():
+            if linea and not linea.startswith('#'):
+                clave, valor = linea.split('=', 1)
+                valores[clave] = valor
+        self.assertEqual({k for k, v in valores.items() if v}, {'VIGIA_SMTP_PUERTO'})
+        self.assertTrue(set(CORREO) <= set(valores))

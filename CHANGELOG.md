@@ -4,6 +4,14 @@ Versiones 0.x mientras el producto no esté lanzado (la 1.0.0 será el lanzamien
 tiene su etiqueta en Git (`git checkout v0.9.0`). Lo que cambia cada día, con más detalle, está en
 [docs/diario.md](docs/diario.md); lo pendiente, en [docs/oportunidades.md](docs/oportunidades.md).
 
+## [0.105.2] · 23/12/2026 · Vigía de contenedores que avisa por correo
+
+**Qué cambia (para el mantenimiento, no se ve en la app):**
+- Cada 5 minutos, un vigía en la Raspberry comprueba que todos los servicios están en marcha y sanos y que la web pública responde.
+- Si algo falla dos revisiones seguidas, manda un correo, lo recuerda cada 6 horas mientras siga y avisa cuando se resuelve.
+
+**Por qué:** enterarse de una caída sin tener que mirar (#547, petición del director). No puede avisar si se cae la Raspberry entera o la conexión de casa; para eso hace falta un vigía externo (#313).
+
 ## [0.105.1] · 23/12/2026 · Pantalla propia de Garaiz cuando el servidor no responde
 
 **Qué cambia:**

@@ -245,6 +245,68 @@ docker compose exec vigilante python -m plataforma vigilar --una-vez   # revisi�
 docker compose logs --tail 50 vigilante
 ```
 
+## Vigía de contenedores y aviso por correo (#547)
+
+El vigilante de Docker revisa los datos (recolectores, copias, disco) desde dentro de Docker: si Docker, un
+contenedor o la web pública se caen, puede no darse cuenta o no poder avisar. El **vigía** corre fuera de Docker, en la
+propia Raspberry: `mugituz-vigia.timer` lanza cada 5 minutos, con el usuario `as` (el que ya maneja Docker; no hace
+falta root), el guion [`plataforma/despliegue/vigia/mugituz_vigia.py`](../plataforma/despliegue/vigia/mugituz_vigia.py),
+instalado como `/usr/local/sbin/mugituz-vigia`. No cambia nada de Docker ni de Compose: solo lee
+`docker compose config` y `docker compose ps`.
+
+Comprueba:
+- que cada servicio **permanente** de Compose (los que tienen `restart` distinto de «no»; no `preparar-bd` ni
+  `migrar`) existe, está en marcha y no está `unhealthy`. «Arrancando» (`starting`) cuenta como fallo si dura dos
+  revisiones, salvo en los de salud lenta (comprobación cada 5 min o más: `fondo-mapa`, `copias`);
+- que `https://gipuzkoa.garaiz.eus/salud` responde 2xx con `"ok": true` y que la portada responde 2xx con «Garaiz»
+  (una página de error de Cloudflare no cuenta como viva).
+
+Reglas, las del vigilante: avisa cuando el fallo sigue en **dos revisiones seguidas** (unos 10 min; un fallo puntual
+no avisa), lo **recuerda cada 6 horas** y avisa **al resolverse**. Varios fallos a la vez van en un solo correo. Si el
+correo no sale, lo reintenta en la revisión siguiente. Mientras el despliegue nocturno está en marcha
+(`ultimo.json` «en curso», de menos de 4 h) no revisa: los contenedores se recrean y el guion ya avisa al móvil.
+El estado está en `/var/lib/mugituz-vigia/estado.json`.
+
+**Canal: correo por SMTP** con una contraseña de aplicación, y además al móvil si `.env` tiene `AVISOS_NTFY` (el mismo
+tema que el vigilante y el despliegue).
+
+| | SMTP con contraseña de aplicación (elegido) | Reenvío por correo de ntfy (`X-Email`) |
+| --- | --- | --- |
+| Configuración | Servidor, usuario, contraseña de aplicación y destinatario en un fichero de root | Solo la dirección; sin secreto |
+| Independencia | Camino distinto de ntfy: si ntfy.sh cae o limita, el correo llega igual | Si ntfy.sh cae, no llegan ni el móvil ni el correo |
+| Límites | Los del proveedor (Gmail, unos 500 correos al día; aquí, pocos al mes) | Los del servicio público: por defecto, unos pocos correos seguidos y uno más por hora para usuarios anónimos, y ntfy.sh puede cambiarlos |
+| Entrega | Desde una cuenta propia: llega a la bandeja de entrada | Remitente de ntfy, con más riesgo de acabar en spam; el texto pasa por un tercero |
+| Riesgo | La contraseña de aplicación da acceso a todo el correo de esa cuenta: mejor una cuenta solo para avisos (la crea el director) y revocable en cualquier momento | Quien conozca el tema puede leer y enviar avisos |
+
+Se elige SMTP porque es independiente de ntfy y sin límites de terceros que no controlamos; es un poco más de
+configuración, una vez. Sus límites: exige la verificación en dos pasos para crear la contraseña de aplicación
+(Gmail), el proveedor puede revocarla (cambio de contraseña de la cuenta) y entonces el correo falla
+(`estado` lo muestra en `ultimo_envio`, y el móvil sigue avisando); siempre con TLS (465, o STARTTLS en cualquier otro
+puerto: sin TLS no manda la contraseña).
+
+**Lo que el vigía no puede ver**: si se apagan la Raspberry, el wifi o la conexión de casa, tampoco puede mandar el
+correo. Para eso sigue haciendo falta el vigía externo (más abajo, #313).
+
+**Instalar** (director, una vez; desde la copia de producción con main al día):
+
+```bash
+cd /home/as/Dbus_Position && sudo sh plataforma/despliegue/vigia/instalar.sh
+sudo nano /etc/mugituz-vigia/vigia.env          # servidor, usuario, contraseña de aplicación y destinatario
+sudo /usr/local/sbin/mugituz-vigia probar       # correo de prueba (y aviso al móvil si hay AVISOS_NTFY)
+```
+
+`instalar.sh` crea `/etc/mugituz-vigia/vigia.env` desde `vigia.env.ejemplo` si no existe (root, 0600: solo root lo
+lee y systemd se lo entrega al servicio con `LoadCredential`, sin que `as` pueda leer el fichero), copia el guion,
+instala la regla de sudo `040_mugituz-vigia` (solo `estado`, para `equipo` y `direccion`) y activa el temporizador.
+Si la configuración ya está rellena, manda el correo de prueba al terminar. Reinstalar no pisa la configuración.
+
+```bash
+sudo -u as /usr/local/sbin/mugituz-vigia estado      # fallos en curso, última revisión y último envío (as, equipo, direccion)
+journalctl -u mugituz-vigia --since today            # cada revisión y cada aviso
+systemctl list-timers mugituz-vigia.timer
+sudo systemctl disable --now mugituz-vigia.timer     # pararlo
+```
+
 ## Disponibilidad pública y reinicios (#313)
 
 La app debe seguir pública y en marcha durante la valoración de los Premios de Datos Abiertos (hasta mayo de 2027),
