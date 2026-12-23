@@ -4,7 +4,7 @@ Borrador del equipo para el director. La firma, el tono y la forma final son suy
 
 ## Versión corta (para dentro de las 1.000 palabras)
 
-Es la sección «Uso de inteligencia artificial» de la memoria (unas 170 palabras en castellano). No se repite aquí para que haya una sola redacción: si se cambia, se cambia en `memoria-es.md` y `memoria-eu.md`.
+Es la sección «Uso de inteligencia artificial» de la memoria (un párrafo). No se repite aquí para que haya una sola redacción: si se cambia, se cambia en `memoria-es.md` y `memoria-eu.md`.
 
 ## Versión completa (anexo o enlace, si la organización lo admite: duda 3)
 
