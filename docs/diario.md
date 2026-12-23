@@ -7,6 +7,13 @@ Lo que hacemos cada día, con sus cifras y decisiones. Lo más reciente, arriba.
 [CHANGELOG.md](../CHANGELOG.md); pendientes y oportunidades en [oportunidades.md](oportunidades.md); calendario en
 [plan-maestro.md](plan-maestro.md).
 
+## 23/12/2026 — Al abrir la app, la G de Garaiz mientras carga el mapa (0.105.0, #550)
+
+- **#545 / #550 (0.105.0).** frontend-fichas.
+  - SVG en `index.html` antes de cualquier script y sin bibliotecas. Se quita con el fondo pintado y la primera lectura de vehículos; mínimo 700 ms, máximo 4,5 s, y el CSS la quita a los 6 s si el JavaScript no llega. `aria-hidden`.
+  - Tiempo hasta ver el mapa, mediana de 8 vueltas en la Raspberry: main 6,32 s, rama 6,30 s. Una primera versión retrasaba 0,6 s y se corrigió animando solo `transform` y `opacity`.
+  - Dos pruebas con reloj falso; «Falla antes del arreglo» en verde (ejecución 51290539683). Sin probar en un móvil real.
+
 ## 23/12/2026 — Los datos fijos ya no pasan de medianoche ni se guardan dos horas (0.104.5, #551)
 
 - **#548 / #551 (0.104.5).** backend-datos.

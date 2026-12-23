@@ -1669,3 +1669,26 @@ body.ficha-con-bus .leaflet-popup.popup-parada .leaflet-popup-content { max-heig
 .aprox { font-size: .78em; font-weight: 600; white-space: nowrap; }
 .aprox[hidden] { display: none; }
 .adv-h .aprox { font-size: .72rem; line-height: 1.1; }
+/* #545: entrada de la G. Sube desde abajo y la aguja da vueltas de reloj mientras carga; al estar el mapa, el ojo de la G se abre y deja
+   verlo debajo (máscara con un círculo que crece desde el centro del ojo: 47/120 del dibujo, 12 px por encima del centro a 112 px). Blanco,
+   como el fondo del manifiesto: sin destello al abrir la app instalada. Mientras carga solo se mueven `transform` y `opacity` (sin
+   repintar: el mapa carga a la vez); la máscara, solo al abrirse. Si el JavaScript no llega, se abre sola a los 6 s */
+@property --hueco { syntax: '<length>'; inherits: false; initial-value: 0px; }
+.arranque { position: fixed; inset: 0; z-index: 3000; display: grid; place-items: center; background: #fff;
+  animation: arranque-solo .6s cubic-bezier(.7, 0, .84, 0) 6s forwards; }
+.arranque-g { position: relative; width: 112px; height: 112px; animation: arranque-sube .6s cubic-bezier(.2, .9, .25, 1.15) both; }
+.arranque-g svg { position: absolute; inset: 0; display: block; }
+.arranque-aguja { transform-origin: 50% 39.17%; will-change: transform; animation: arranque-aguja 1.1s cubic-bezier(.65, 0, .35, 1) .35s infinite; }
+.arranque.fuera { --hueco: 85vmax; opacity: 0; pointer-events: none;
+  -webkit-mask: radial-gradient(circle at 50% calc(50% - 12px), transparent var(--hueco), #000 calc(var(--hueco) + 1px));
+  mask: radial-gradient(circle at 50% calc(50% - 12px), transparent var(--hueco), #000 calc(var(--hueco) + 1px));
+  transition: --hueco .7s cubic-bezier(.5, 0, .75, 0), opacity .25s linear .45s; }
+.arranque.fuera .arranque-g { transform: scale(1.18); transition: transform .7s cubic-bezier(.5, 0, .75, 0); animation: none; }
+@keyframes arranque-sube { from { transform: translateY(32px) scale(.9); opacity: 0; } to { transform: none; opacity: 1; } }
+@keyframes arranque-aguja { to { transform: rotate(360deg); } }
+@keyframes arranque-solo { to { opacity: 0; visibility: hidden; } }
+@media (prefers-reduced-motion: reduce) {
+  .arranque-g, .arranque-aguja { animation: none; }
+  .arranque.fuera { -webkit-mask: none; mask: none; transition: opacity .3s linear; }
+  .arranque.fuera .arranque-g { transform: none; transition: none; }
+}
