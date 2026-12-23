@@ -4,6 +4,15 @@ Versiones 0.x mientras el producto no esté lanzado (la 1.0.0 será el lanzamien
 tiene su etiqueta en Git (`git checkout v0.9.0`). Lo que cambia cada día, con más detalle, está en
 [docs/diario.md](docs/diario.md); lo pendiente, en [docs/oportunidades.md](docs/oportunidades.md).
 
+## [0.105.1] · 23/12/2026 · Pantalla propia de Garaiz cuando el servidor no responde
+
+**Qué cambia:**
+- Si el servidor no responde (la Raspberry caída, sin red hasta ella o un error de Cloudflare), quien ya abrió la app alguna vez ve una pantalla de Garaiz con «El servidor no está disponible ahora mismo», en lugar de la de Cloudflare o la del navegador.
+- La pantalla tiene un botón «Reintentar», vuelve a intentarlo sola cada 30 s y está en castellano, euskera e inglés.
+- La app y sus datos no se guardan en el móvil: una versión nueva se ve a la primera.
+
+**Por qué:** una caída no debe parecer una página rota de otra empresa (#546, idea del director). Quien entra por primera vez con el servidor caído sigue viendo la página de Cloudflare: eso solo se cambia allí.
+
 ## [0.105.0] · 23/12/2026 · Al abrir la app, la G de Garaiz mientras carga el mapa
 
 **Qué cambia:**
