@@ -91,7 +91,7 @@ console.log(JSON.stringify({
     // Minutos y metros que cuadran (revisor de #487): con los totales del contrato y sin ellos, a un paso de 40 a 100 m por minuto
     cuadran: [v.andado(topo), v.andado({ ...topo, a_pie_total_m: 650, a_pie_total_s: 900 })].map((a) => [a.min, a.m, a.estacion]),
     placas: (v.htmlFila(topo, 0).match(/class="placa-linea"/g) || []).length, vehiculos: v.tramosVehiculo(topo).length,
-    pasos: tres(() => [...v.htmlDetalle(topo, 'Amara').matchAll(/<li class="([^"]+)">([\s\S]*?)<\/li>/g)].map((m) => [m[1], visible(m[2])])),
+    pasos: tres(() => [...v.htmlDetalle(topo, 'Amara').matchAll(/<li class="([^"]+)"[^>]*>([\s\S]*?)<\/li>/g)].map((m) => [m[1], visible(m[2])])),
     sinAcceso: /adv-acceso/.test(v.htmlDetalle(comoda, 'Zurriola')),
     duracionRara: v.minutosAcceso({ modo: 'acceso', salida: '11:04', llegada: '11:06' }),
     // Revisor de #488: nunca un vehículo fantasma («hacia undefined»), ni con solo `tipo: "acceso"` ni con solo `modo` (y `tipo: "pie"`)
@@ -267,7 +267,7 @@ class TestMenosAPieVeraz486(unittest.TestCase):
     def test_un_tramo_de_menos_de_un_minuto_dice_1_min(self):
         c = self.r['cortos']
         self.assertTrue(c and not any(' 0 min' in x or x.split(' ')[1:2] == ['0'] for x in c), c)
-        self.assertIn('10:33 1 min a pie · 30 m → Miramon', c)
+        self.assertIn('Camina 1 min (30 m)', c)
 
 
 class TestEtiquetaRapidezVeraz486(unittest.TestCase):
@@ -297,12 +297,12 @@ class TestAccesoEstaciones486(unittest.TestCase):
 
     def test_bajar_al_anden_y_salir_de_la_estacion_son_pasos_propios(self):
         p = self.r['acceso']['pasos']
-        self.assertEqual(p['es'], [['adv-pie', '11:00 4 min a pie · 300 m → Intxaurrondo'], ['adv-pie adv-acceso', '11:04 3 min · bajar al andén'],
-                                   ['adv-bus', '11:07 E2 hacia Lasarte-Oria Intxaurrondo → Amara · 9 paradas · Euskotren horario'],
-                                   ['adv-pie adv-acceso', '11:15 3 min · salir de la estación'], ['adv-pie', '11:18 5 min a pie · 350 m → destino'],
-                                   ['adv-fin', '11:23 Amara']])
-        self.assertEqual([x[1] for x in p['eu'] if 'adv-acceso' in x[0]], ['11:04 3 min · nasara jaitsi', '11:15 3 min · geltokitik irten'])
-        self.assertEqual([x[1] for x in p['en'] if 'adv-acceso' in x[0]], ['11:04 3 min · down to the platform', '11:15 3 min · out of the station'])
+        # #553: cronología; el acceso es una fila corta pegada al tren, sin hora (es un tramo, no un punto)
+        self.assertEqual(p['es'], [['vj-punto vj-origen', 'Salida 11:00'], ['adv-pie', 'Camina 4 min (300 m)'], ['adv-pie adv-acceso', '3 min · bajar al andén'],
+                                   ['adv-bus', 'Intxaurrondo 11:07 E2 hacia Lasarte-Oria horario 9 paradas (8 min) Amara 11:15'],
+                                   ['adv-pie adv-acceso', '3 min · salir de la estación'], ['adv-pie', 'Camina 5 min (350 m)'], ['vj-punto adv-fin', 'Amara 11:23']])
+        self.assertEqual([x[1] for x in p['eu'] if 'adv-acceso' in x[0]], ['3 min · nasara jaitsi', '3 min · geltokitik irten'])
+        self.assertEqual([x[1] for x in p['en'] if 'adv-acceso' in x[0]], ['3 min · down to the platform', '3 min · out of the station'])
         self.assertFalse(self.r['acceso']['sinAcceso'], 'sin tramos de acceso, el detalle de siempre')
         self.assertEqual(self.r['acceso']['duracionRara'], 2, 'sin `duracion_s`, de las horas del tramo')
 

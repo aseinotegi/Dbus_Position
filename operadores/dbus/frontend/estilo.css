@@ -1692,3 +1692,59 @@ body.ficha-con-bus .leaflet-popup.popup-parada .leaflet-popup-content { max-heig
   .arranque.fuera { -webkit-mask: none; mask: none; transition: opacity .3s linear; }
   .arranque.fuera .arranque-g { transform: none; transition: none; }
 }
+/* #553 (dirección): el detalle de una opción, una cronología limpia. Cabecera de tres líneas (duración, llegada, fichas) y una fila por cosa
+   con la hora a la derecha. El raíl (centro a 11 px) repite el dibujo del mapa: puntos grises a pie, barra del color de la línea de la
+   subida a la bajada, ● salida y ■ destino. Cada pieza pinta su trozo de raíl, así no se descuadra si un nombre parte en dos líneas */
+.adv-det .vj-cab { padding: 6px 0 12px; border-bottom: 1px solid var(--linea-sep); }
+.vj-cab p { margin: 0; }
+.vj-dura { font-size: 1.75rem; font-weight: 800; line-height: 1.1; font-variant-numeric: tabular-nums; }
+.vj-llega { margin-top: 2px !important; color: var(--suave); font-size: .95rem; font-weight: 600; font-variant-numeric: tabular-nums; }
+.vj-llega .adv-dia { color: #9a5800; }
+.vj-fichas { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 8px !important; }
+.vj-fichas .placa-linea { min-width: 30px; height: 22px; padding: 0 6px; font-size: .78rem; }
+.vj-ficha { display: inline-flex; align-items: center; gap: 1px; color: var(--suave); font-size: .85rem; font-weight: 700; font-variant-numeric: tabular-nums; }
+.vj-tras { color: var(--suave); font-size: .95rem; line-height: 1; }
+.vj-pie { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+.vj-pie circle { fill: currentColor; stroke: none; }
+.adv-det .vj-aviso { margin: 10px 0 0; color: #9a5800; font-size: .85rem; font-weight: 700; }
+.adv-det .vj-crono { display: block; margin: 4px 0 14px; }
+.adv-det .vj-crono li { display: block; gap: 0; font-size: .95rem; line-height: 1.3; }
+.adv-det .vj-crono > li { position: relative; padding-left: 34px; }
+.adv-det .vj-crono small.adv-dia { display: inline; font-size: .72rem; color: #9a5800; }
+.vj-h { flex: none; margin-left: auto; font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; text-align: right; }
+.vj-h-grande { font-size: 1.35rem; font-weight: 800; line-height: 1.15; }
+.vj-nombre { min-width: 0; font-weight: 700; }
+.adv-det .vj-crono > li.vj-punto, .vj-sube, .vj-baja { display: flex; align-items: baseline; gap: 12px; padding-top: 12px; padding-bottom: 12px; }
+.vj-marca { position: absolute; left: 0; top: 50%; transform: translateY(-50%); }
+/* a pie y el acceso a la estación: puntos grises, como en el mapa */
+.adv-det .vj-crono > li.adv-pie { padding-top: 10px; padding-bottom: 10px; color: var(--suave); font-size: .88rem; font-weight: 600; }
+.adv-det .vj-crono > li.adv-pie::before { content: ""; position: absolute; left: 9px; top: 0; bottom: 0; width: 4px;
+  background: radial-gradient(circle, #5f656b 1.7px, transparent 2.1px) center 2px / 4px 8px repeat-y; }
+.adv-det .vj-crono > li.adv-acceso { font-size: .82rem; }
+/* el vehículo: barra gruesa de su color de la subida a la bajada, con un círculo blanco en cada una */
+.vj-sube, .vj-baja, .vj-dentro, .adv-det .vj-paradas { position: relative; }
+.vj-sube::before, .vj-baja::before { content: ""; position: absolute; z-index: 1; left: -31px; top: 50%; width: 16px; height: 16px; margin-top: -8px;
+  border: 3px solid var(--c); border-radius: 50%; background: #fff; box-sizing: border-box; }
+.vj-sube::after, .vj-baja::after, .vj-dentro::before, .adv-det .vj-paradas::before { content: ""; position: absolute; left: -27px; width: 8px; background: var(--c); }
+.vj-sube::after { top: 50%; bottom: 0; }
+.vj-baja::after { top: 0; bottom: 50%; }
+.vj-dentro::before, .adv-det .vj-paradas::before { top: -1px; bottom: -1px; }
+.vj-dentro { padding: 0 0 12px; }
+.vj-dentro p { margin: 0; }
+.vj-linea { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 8px; font-weight: 700; }
+.vj-estado { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 10px; margin-top: 6px !important; }
+.adv-det .vj-estado .etq { display: inline; font-size: .8rem !important; }
+.vj-en { font-size: .85rem; font-weight: 800; font-variant-numeric: tabular-nums; }
+.adv-det .vj-alcance { margin-top: 6px; color: var(--suave); font-size: .82rem; font-weight: 600; }
+/* las paradas que se pasan, plegadas entre dos líneas finas; al abrirlas, un punto blanco sobre la barra por cada una */
+.adv-det .vj-paradas { margin: 0; border-top: 1px solid var(--linea-sep); border-bottom: 1px solid var(--linea-sep); color: var(--suave); font-size: .88rem; font-weight: 600; }
+p.vj-paradas { padding: 11px 0; }
+.vj-paradas summary { display: flex; align-items: center; gap: 6px; min-height: 44px; cursor: pointer; list-style: none; }
+.vj-paradas summary::-webkit-details-marker { display: none; }
+.vj-paradas summary::after { content: "›"; font-size: 1.3rem; line-height: 1; transform: rotate(90deg); transition: transform .15s; }
+.vj-paradas[open] summary::after { transform: rotate(-90deg); }
+.vj-paradas summary:focus-visible { outline: 3px solid var(--primario); outline-offset: 2px; border-radius: 6px; }
+.vj-paradas ol { list-style: none; margin: 0; padding: 0 0 10px; }
+.adv-det .vj-paradas ol li { position: relative; padding: 5px 0; color: var(--tinta); font-size: .85rem; font-weight: 500; }
+.vj-paradas ol li::before { content: ""; position: absolute; left: -25px; top: 50%; width: 4px; height: 4px; margin-top: -2px; border-radius: 50%; background: #fff; }
+@media (prefers-reduced-motion: reduce) { .vj-paradas summary::after { transition: none; } }
