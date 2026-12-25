@@ -108,7 +108,7 @@ export function agruparEstaciones(paradas, distancia = distHaversine) {
   return salida;
 }
 
-export function crearParadas({ estado, L, mapa, params, verGrupo, lineaFoco, lineasActivas, avisosParada, htmlAvisosTarjeta, etiquetaSalida, apodoLinea = () => '', htmlFestivoEstimado = () => '', enfocarBus, tus, alAbrir, abrirPila, alCambiarAbierta, reloj = Date.now }) {
+export function crearParadas({ estado, L, mapa, params, verGrupo, lineaFoco, lineasActivas, avisosParada, htmlAvisosTarjeta, lineasDeParada = () => [], etiquetaSalida, apodoLinea = () => '', htmlFestivoEstimado = () => '', enfocarBus, tus, alAbrir, abrirPila, alCambiarAbierta, reloj = Date.now }) {
   const $ = (s) => document.querySelector(s);
   const cluster = (grupo, zoomDetalle, buses) => crearCluster(L, grupo, zoomDetalle, buses);
   const iconos = {};
@@ -231,7 +231,7 @@ export function crearParadas({ estado, L, mapa, params, verGrupo, lineaFoco, lin
     const res = await Promise.all(ids.map((id) => pedirJson(`/api/plan/parada?id=${encodeURIComponent(id)}`).catch((e) => e)));
     const ok = res.map((d, i) => !(d instanceof Error) && d && { ...d, lineas: d.lineas.map((l) => ({ ...l, parada: ids[i] })) }).filter(Boolean);   // cada línea, con el andén del que sale (para seguir su viaje)
     if (!ok.length) throw res.find((e) => e instanceof Error) || new Error('sin datos');
-    return { ...ok[0], lineas: ok.flatMap((d) => d.lineas).sort((a, b) => (a.pasos[0]?.minutos ?? 999) - (b.pasos[0]?.minutos ?? 999)) };
+    return { ...ok[0], ...(ok.some((d) => d.lineas_parada) && { lineas_parada: ok.flatMap((d) => d.lineas_parada || []) }), lineas: ok.flatMap((d) => d.lineas).sort((a, b) => (a.pasos[0]?.minutos ?? 999) - (b.pasos[0]?.minutos ?? 999)) };
   }
 
   function abrirParadaPlataforma(p, latlng) {
@@ -244,8 +244,7 @@ export function crearParadas({ estado, L, mapa, params, verGrupo, lineaFoco, lin
     // Con el nombre con que la gente conoce la línea: «Lasarte-Oria · Euskotren · Topo» (#199)
     const sub = [d.municipio, d.operador, ...new Set(d.lineas.map(apodoLinea).filter(Boolean))].filter(Boolean).map(esc).join(' · ');
     const cab = `<h3><span>${esc(titulo)}<small class="nombre">${sub}</small></span></h3>`
-      // Renfe da sus avisos de línea con la estación solo en el texto («LOIOLA. Ascensores…»): en cada estación, solo los suyos
-      + htmlAvisosTarjeta(avisosParada(p.ids || [p.id], d.lineas.filter((l) => l.grupo !== 'renfe').map((l) => [l.grupo, l.linea]))) + htmlFestivoEstimado(d, d.lineas);
+      + htmlAvisosTarjeta(avisosParada(p.ids || [p.id], lineasDeParada(d))) + htmlFestivoEstimado(d, d.lineas);   // #520: todas las líneas de la parada
     if (!d.lineas.length) return `<div class="parada-card">${cab}<div class="sin-pasos">${t('No hay salidas en las próximas 2 horas.')}</div></div>`;
     // #391: cada línea, una fila que enseña su próximo bus en el mapa (seguir.js)
     const filas = d.lineas.map((l) => { const x = l.pasos[0]; return htmlFilaFicha({ ...x, parada: l.parada || p.id, grupo: l.grupo, linea: l.linea, operador: l.operador_id,
@@ -258,7 +257,7 @@ export function crearParadas({ estado, L, mapa, params, verGrupo, lineaFoco, lin
   function htmlParada(p, conDistancia) {
     const cab = `<h3 data-parada="${esc(p.id)}"><span>${t('Parada')} ${esc(p.id)}<small class="nombre">${esc(p.nombre)}</small></span>${conDistancia
       ? `<small>${metros(p.distancia_m)} · ${t('{n} min a pie', { n: p.a_pie_min })}</small>` : ''}</h3>`
-      + htmlAvisosTarjeta(avisosParada([], p.grupos.map((g) => ['dbus', g.linea])));
+      + htmlAvisosTarjeta(avisosParada([], p.grupos.map((g) => ['dbus', g.linea, 'dbus'])));
     if (!p.grupos.length) return `<div class="parada-card">${cab}<div class="sin-pasos">${t('No hay buses de estas líneas en las próximas 2 horas.')}</div></div>`;
     // Sin previsión (solo horario): mismo dato, en gris. El recorrido del bus sale de /api/plan/tramo con su `viaje_id` (#391)
     const filas = p.grupos.filter((g) => g.pasos.length).map((g) => { const x = { ...g.pasos[0], grabada: true }, n = Math.round(x.minutos); return htmlFilaFicha({ parada: 'dbus:' + p.id,
