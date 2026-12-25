@@ -25,17 +25,16 @@ Máximo 80 líneas: lo viejo se borra y lo repetido se junta. Leer también `com
   No guarda nada más. `VERSION` = huella de la página (prueba). Solo fuera de localhost (`globalThis.isSecureContext`: el arnés vm no lo tiene).
 - **Idioma sin recarga** (#400): `cambiarIdioma` retraduce lo fijo (`fijos`) y lanza `garaiz:idioma`; cada vista repinta lo suyo. Textos
   en `i18n-eu.js`/`i18n-en.js` (misma clave en los dos; arneses: `vm` con `EU`/`EN`). Festivo estimado (#500): `htmlFestivoEstimado`.
-- **Líneas, #391**: «Cerca de ti» bajo Horarios. Cada parada de «Todas las paradas» → `verLineaEnMapa(d, 'completo', { parada })`,
-  a zoom 17. Atrás: capa `'parada-linea'`; el scroll de la vista oculta se guarda y se repone, y el foco vuelve al botón.
+- **Líneas, #391**: cada parada de «Todas las paradas» → `verLineaEnMapa(d, 'completo', { parada })`; atrás repone scroll y foco.
+- **Avisos de parada** (#520): se buscan con `lineasDeParada(d)` (salidas.js) entre **todas** las líneas que pasan (`lineas_parada`), no
+  solo las que salen, y por operador (el grupo `urbano` es de varios). El de vigencia (`fuente: 'garaiz'`), abierto; también en Tus paradas.
 - **Información** (#444, #331, #312): solo lo que sirve y lo que el repo demuestra (`TestParaQueSirve331`: 11.2, 16.10, 2.1 o 44); sin
   «Cuánto acertamos» (dirección, 20/12; vive en `docs/premios/`). Privacidad y aviso legal, solo con orden del director. «Datos y fuentes»
   (`#info-datos`) con licencia y enlace de cada fuente; el pie del mapa lleva ahí. El ≈ del mapa, en «Cómo leer los datos».
 - **Sin dos puntos** (#444, dirección, 20/12): ningún texto visible lleva «:» salvo horas, URL y {marcadores}, en las tres lenguas
   (`test_frontal_sin_dos_puntos.py`: catálogo, literales de t()/tr()/tn() e index.html). «Título: valor» pasa a coma, punto o « · ».
-- **`.app` no se desplaza** (#461): con `overflow: hidden` un foco la desplazaba (Leaflet sobresale): `overflow: clip` y `comprobar_app_quieta`.
-- **Foco tapado** (#306, #416, #430): medir con Tab desde el principio; `ponerDetras` (hoja.js) deja `inert` lo de detrás (lo nuevo, a `DETRAS_*`).
-- **Repetición** (#317): solo `/api/datos` y `/api/parada` son grabación (`x.grabada`); `/api/plan/*` es de ahora («en directo»; seguir
-  la petición hasta el servicio antes de rotular, #445). Franja: un bloque por aviso (`htmlModo`), reloj sin «ahora», fechas en-GB.
+- **`.app`, `overflow: clip`** (#461, `comprobar_app_quieta`). **Foco tapado** (#306, #430): Tab desde el principio; `ponerDetras` → `DETRAS_*`.
+- **Repetición** (#317): solo `/api/datos` y `/api/parada` son grabación; `/api/plan/*` es «en directo» (#445). Un bloque por aviso.
 - **Accesibilidad** (#139): axe-core, 44×44 y contraste en el humo (390 y 1280 px); placas con `estiloPlaca`/`varsPlaca`. **Cómo instalarla** (#331): sin prometer sin conexión ni tiendas.
 
 ## Trampas
@@ -78,3 +77,4 @@ Máximo 80 líneas: lo viejo se borra y lo repetido se junta. Leer también `com
   difíciles (la 29, `#ef6c00`), o axe no los ve.
 - Pensar solo en el móvil: a ≥ 900 px el asa sin foco (#270); «Toca» en el ordenador (#446). Un icono solo (⤢) no se entiende (#415).
 - Lo probado se contrasta con `docs/diario.md` antes de afirmarlo (#388). Lo que se ve a la vez sale del mismo cálculo (#201: `destinoDelSentido`; #480: un solo `textoDia` para Horarios, Ir y búhos). Al quitar una prueba, mover lo que protegía (#449). Pasos de un sistema, de fuentes actuales (#417: iOS 26 esconde Compartir en «⋯»).
+- Avisos de parada solo por sus salidas (#520, probador): sin salidas faltaba el que más falta hacía. En «Falla antes», nada que ya pase en main.
