@@ -29,7 +29,7 @@ RADIO_M = 400
 RODEO = 1.3                                      # la calle no es una línea recta
 VELOCIDAD_PIE = 1.25                             # m/s (4,5 km/h)
 MARGEN_TRANSBORDO_S = 60                         # orientarse, cruzar, llegar al andén
-VERSION = 8                                      # 8: festivos con servicio de domingo (#494); 7: Dbus 00:00 (#479)
+VERSION = 9                                      # 9: líneas de cada parada y paradas sin servicio (#520); 8: festivos con servicio de domingo (#494); 7: Dbus 00:00 (#479)
 
 # Feeds que escriben «00:00» en vez de «24:00» los viajes que arrancan a medianoche al final del día (#479)
 MEDIANOCHE_AL_FINAL = {'dbus'}
@@ -54,15 +54,27 @@ def construir(feeds, dia: date, zona=ZONA_GIPUZKOA, avisar=print):
         return la0 <= lat <= la1 and lo0 <= lon <= lo1
 
     paradas, patrones, operadores, trazados, estimados = {}, [], {}, {}, {}
+    lineas_parada, sin_servicio = {}, {}
     for carpeta, (servicio, ruta) in sorted(feeds.items()):
-        p, rutas, viajes = gtfs.leer(ruta, dia, dentro, medianoche_al_final=carpeta in MEDIANOCHE_AL_FINAL)
+        lineas_feed = {}
+        p, rutas, viajes = gtfs.leer(ruta, dia, dentro, medianoche_al_final=carpeta in MEDIANOCHE_AL_FINAL,
+                                     lineas=lineas_feed)
         estimado = gtfs.servicio_estimado(ruta, dia)
         if estimado:
             estimados[carpeta] = estimado          # festivo que el operador no marca: su servicio de domingo (#494)
         avisar(f'  {carpeta:30} {len(viajes):6} viajes en la zona')
+        usadas = {s for v in viajes for s in v['paradas']}
+        # Líneas de cada parada aunque no circulen hoy, y paradas sin ningún viaje hoy (#520): la ficha de la parada
+        # sigue existiendo para decir qué líneas tiene y enseñar sus avisos (horarios sin publicar, festivos).
+        for sid, rids in lineas_feed.items():
+            infos = [rutas.get(r, {'linea': r, 'modo': 'bus'}) for r in rids]
+            lineas_parada[f'{carpeta}:{sid}'] = sorted({i['linea'] for i in infos})
+            if sid not in usadas:
+                sin_servicio[f'{carpeta}:{sid}'] = {'nombre': p[sid]['nombre'], 'lat': p[sid]['lat'],
+                                                    'lon': p[sid]['lon'], 'operador': carpeta,
+                                                    'modos': sorted({i['modo'] for i in infos})}
         if not viajes:
             continue
-        usadas = {s for v in viajes for s in v['paradas']}
         for sid in usadas:
             paradas[f'{carpeta}:{sid}'] = {'nombre': p[sid]['nombre'], 'lat': p[sid]['lat'], 'lon': p[sid]['lon'],
                                            'operador': carpeta, 'modos': set()}
@@ -96,7 +108,9 @@ def construir(feeds, dia: date, zona=ZONA_GIPUZKOA, avisar=print):
            'servicio_estimado': estimados,
            'parametros': {'radio_m': RADIO_M, 'rodeo': RODEO, 'velocidad_pie_ms': VELOCIDAD_PIE,
                           'margen_transbordo_s': MARGEN_TRANSBORDO_S},
-           'paradas': paradas, 'patrones': patrones, 'transbordos': transbordos, 'trazados': trazados}
+           'paradas': paradas, 'patrones': patrones, 'transbordos': transbordos, 'trazados': trazados,
+           # Fuera de ``paradas`` a propósito: sin viajes hoy, no son nodos del planificador ni lugares del buscador
+           'paradas_sin_servicio': sin_servicio, 'lineas_parada': lineas_parada}
     return paradas_mod.anotar(red)
 
 
