@@ -11,7 +11,6 @@ Se ejecutan salidas.js, paradas.js y tusparadas.js en Node con un DOM mínimo.
 """
 
 import json
-import re
 import shutil
 import subprocess
 import tempfile
@@ -185,9 +184,6 @@ class TestAvisoVigenciaParada520(unittest.TestCase):
             cat = (FRONTAL / f).read_text(encoding='utf-8')
             self.assertRegex(cat, r"'Hay avisos': '[^':]+'", f)
 
-    def test_sin_dos_puntos(self):
-        for idioma, texto in TEXTO.items():
-            self.assertIsNone(re.search(r':', texto), idioma)
 
 
 if __name__ == '__main__':
