@@ -91,7 +91,8 @@ console.log(JSON.stringify({
     // Minutos y metros que cuadran (revisor de #487): con los totales del contrato y sin ellos, a un paso de 40 a 100 m por minuto
     cuadran: [v.andado(topo), v.andado({ ...topo, a_pie_total_m: 650, a_pie_total_s: 900 })].map((a) => [a.min, a.m, a.estacion]),
     placas: (v.htmlFila(topo, 0).match(/class="placa-linea"/g) || []).length, vehiculos: v.tramosVehiculo(topo).length,
-    pasos: tres(() => [...v.htmlDetalle(topo, 'Amara').matchAll(/<li class="([^"]+)"[^>]*>([\s\S]*?)<\/li>/g)].map((m) => [m[1], visible(m[2])])),
+    // con el reloj fijo y lejos de la salida: sin «en N min» (#553), que depende de la hora
+    pasos: tres(() => [...v.htmlDetalle(topo, 'Amara', false, null, '', { fecha: '2026-12-20', hora: '09:00' }).matchAll(/<li class="([^"]+)"[^>]*>([\s\S]*?)<\/li>/g)].map((m) => [m[1], visible(m[2])])),
     sinAcceso: /adv-acceso/.test(v.htmlDetalle(comoda, 'Zurriola')),
     duracionRara: v.minutosAcceso({ modo: 'acceso', salida: '11:04', llegada: '11:06' }),
     // Revisor de #488: nunca un vehículo fantasma («hacia undefined»), ni con solo `tipo: "acceso"` ni con solo `modo` (y `tipo: "pie"`)
