@@ -4,6 +4,17 @@ Versiones 0.x mientras el producto no esté lanzado (la 1.0.0 será el lanzamien
 tiene su etiqueta en Git (`git checkout v0.9.0`). Lo que cambia cada día, con más detalle, está en
 [docs/diario.md](docs/diario.md); lo pendiente, en [docs/oportunidades.md](docs/oportunidades.md).
 
+## [0.105.3] · 25/12/2026 · Ir: el detalle del viaje, como una cronología limpia
+
+**Qué cambia:**
+- Al abrir una opción en «Ir», el detalle se lee como una cronología de arriba abajo: una idea por fila, con la hora a la derecha y una barra del color de la línea.
+- La cabecera queda en dos líneas: «23 min · Llegada 11:27» y, debajo, las fichas del viaje (andar › línea › andar).
+- Las paradas intermedias se pliegan en «N paradas (M min)» y se despliegan con un toque.
+- Fuera repeticiones y filas de relleno. «Ubicación elegida» ya se traduce en euskera e inglés.
+- Se conservan los avisos: festivo, en directo, con retraso u horario, bajar al andén y «Hora de salir pasada».
+
+**Por qué:** el detalle se amontonaba y repetía datos (#553, petición del director). Ahora, con la hoja a media altura, un viaje de un bus se lee entero sin desplazarse.
+
 ## [0.105.2] · 23/12/2026 · Vigía de contenedores que avisa por correo
 
 **Qué cambia (para el mantenimiento, no se ve en la app):**

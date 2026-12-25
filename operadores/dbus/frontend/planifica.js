@@ -9,7 +9,7 @@ import { pedirDonde } from './origen.js';
 import { crearEncuadreViaje } from './encuadreviaje.js';
 import { textoDia } from './horarios.js';
 import { ahoraEn, momentoPedido, diasElegibles, primeroDelDiaSiguiente, textoMomento, consultaPlan, esperaReintento, MAX_REINTENTOS,
-  htmlFila, htmlDetalle, notaHonesta, colorTramo, ordenarOpciones,
+  htmlFila, htmlDetalle, textoFalta, notaHonesta, colorTramo, ordenarOpciones,
   crearRevision, salidaPasada, hayQueRevisar, cuandoAlActualizar, trazoPie, esAcceso, conHora, llegadaPorDefecto } from './viaje.js';
 import { crearOpcionesRuta, horaTope, cumple, llegadaMuyTemprana, textoLlegadaTemprana } from './opcionesruta.js';
 (function () {
@@ -295,11 +295,14 @@ import { crearOpcionesRuta, horaTope, cumple, llegadaMuyTemprana, textoLlegadaTe
     document.querySelectorAll('#adv-lista .adv-fila').forEach((b) => {
       const pasada = salidaPasada(v.datos.itinerarios[Number(b.dataset.i)], v.momento, ahora, v.aprox);
       alguna ||= pasada;
+      const aviso = $p(`#adv-det-${b.dataset.i} .vj-pasada`);     // #553: con el detalle abierto, también en su cabecera
+      aviso?.classList.toggle('si', pasada);
       if (b.classList.contains('adv-pasada') === pasada) return;
       b.classList.toggle('adv-pasada', pasada);
       b.querySelectorAll('.adv-caducada').forEach((x) => x.remove());
       if (pasada) { b.querySelector('.adv-hora')?.prepend(pieza(true)); b.querySelector('.adv-llega')?.append(pieza(false)); }
     });
+    document.querySelectorAll('#adv-lista .vj-en').forEach((e) => { e.textContent = textoFalta(e.dataset.h, v.momento); });   // «en N min» caduca (#553)
     caducada(alguna);
     if (alguna && !antes) $p('#adv-caduca').textContent = t('Algunas opciones ya no dan tiempo.');
   }
@@ -311,16 +314,19 @@ import { crearOpcionesRuta, horaTope, cumple, llegadaMuyTemprana, textoLlegadaTe
       const esta = Number(b.dataset.i) === i, det = $p(`#adv-det-${b.dataset.i}`);
       b.setAttribute('aria-expanded', String(esta));
       det.hidden = !esta;
-      det.innerHTML = esta ? htmlDetalle(v.datos.itinerarios[i], v.hasta.nombre, v.aprox, v.momento) : '';
+      det.innerHTML = esta ? htmlDetalle(v.datos.itinerarios[i], v.hasta.nombre, v.aprox, v.momento, $p('#adv-desde')?.value.trim()) : '';
     });
     v.abierta = i;
+    if (i >= 0) marcarPasadas();
     if (i >= 0) $p(`#adv-det-${i} .adv-ver`).addEventListener('click', () => { alternarHoja(false); encuadrarTrasHoja(); });
   }
   function alternar(i) {
     const abrir = v.abierta !== i;
     pintarDetalle(abrir ? i : -1);
     if (!abrir) { extremos(); return; }
-    mediaAltura({ conservarBaja: true });                // si el viaje ya necesitaba la hoja más baja, sigue así
+    mediaAltura({ conservarBaja: true });                // si el viaje ya necesitaba la hoja más baja, sigue así: el mapa enseña el viaje (#439)
+    // #553 (probador): la opción abierta sube arriba de la hoja, con toda la hoja para su detalle (la 3.ª se abría fuera de la vista)
+    v.desplazar = false; const ir = () => $p(`#adv-fila-${i}`)?.scrollIntoView({ block: 'start' }); requestAnimationFrame(ir); setTimeout(ir, 260);
     dibujar(v.datos.itinerarios[i]);
   }
   const punto = (ll, para) => L.marker(ll, { pane: 'planPuntos', interactive: false, keyboard: false,      // ● salida, ■ destino (#410)
