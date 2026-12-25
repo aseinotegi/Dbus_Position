@@ -140,7 +140,7 @@ class TestAproxRenfe537(unittest.TestCase):
 
     def test_ir_marca_la_hora_del_tren_y_la_llegada_que_depende_de_el(self):
         m = self.p['marcas']
-        self.assertEqual(m['renfe'], {'fila': 2, 'detalle': 3}, 'fila: subir y llegas; detalle: sale, baja y llega')
+        self.assertEqual(m['renfe'], {'fila': 2, 'detalle': 4}, 'fila: subir y llegas; detalle: la llegada de la cabecera (#553), sale, baja y llega')
         for k in ('dbus', 'sinRt', 'cercano'):
             self.assertEqual(m[k], {'fila': 0, 'detalle': 0}, k)
         self.assertIn('10:14 aprox.', self.p['filaVista'])

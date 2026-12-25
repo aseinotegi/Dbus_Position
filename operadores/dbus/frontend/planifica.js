@@ -295,6 +295,8 @@ import { crearOpcionesRuta, horaTope, cumple, llegadaMuyTemprana, textoLlegadaTe
     document.querySelectorAll('#adv-lista .adv-fila').forEach((b) => {
       const pasada = salidaPasada(v.datos.itinerarios[Number(b.dataset.i)], v.momento, ahora, v.aprox);
       alguna ||= pasada;
+      const aviso = $p(`#adv-det-${b.dataset.i} .vj-pasada`);     // #553: con el detalle abierto, también en su cabecera
+      if (aviso) aviso.textContent = pasada ? t('Hora de salir pasada') : '';
       if (b.classList.contains('adv-pasada') === pasada) return;
       b.classList.toggle('adv-pasada', pasada);
       b.querySelectorAll('.adv-caducada').forEach((x) => x.remove());
@@ -315,6 +317,7 @@ import { crearOpcionesRuta, horaTope, cumple, llegadaMuyTemprana, textoLlegadaTe
       det.innerHTML = esta ? htmlDetalle(v.datos.itinerarios[i], v.hasta.nombre, v.aprox, v.momento, $p('#adv-desde')?.value.trim()) : '';
     });
     v.abierta = i;
+    if (i >= 0) marcarPasadas();
     if (i >= 0) $p(`#adv-det-${i} .adv-ver`).addEventListener('click', () => { alternarHoja(false); encuadrarTrasHoja(); });
   }
   function alternar(i) {

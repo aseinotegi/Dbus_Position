@@ -1698,6 +1698,10 @@ body.ficha-con-bus .leaflet-popup.popup-parada .leaflet-popup-content { max-heig
 .adv-det .vj-cab { padding: 4px 0 10px; border-bottom: 1px solid var(--linea-sep); }
 .vj-cab p { margin: 0; }
 .vj-dura { font-size: 1.6rem; font-weight: 800; line-height: 1.1; font-variant-numeric: tabular-nums; }
+.vj-llega { display: flex; justify-content: space-between; align-items: baseline; gap: 0 10px; margin-top: 2px !important; color: var(--suave);
+  font-size: .95rem; font-weight: 600; font-variant-numeric: tabular-nums; }
+.vj-llega .adv-dia { color: #9a5800; }
+.vj-pasada { color: #9a5800; font-size: .82rem; font-weight: 800; white-space: nowrap; }
 .vj-fichas { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 6px !important; }
 .vj-fichas .placa-linea { min-width: 30px; height: 22px; padding: 0 6px; font-size: .78rem; }
 .vj-ficha { display: inline-flex; align-items: center; gap: 1px; color: var(--suave); font-size: .85rem; font-weight: 700; font-variant-numeric: tabular-nums; }
@@ -1752,3 +1756,4 @@ p.vj-paradas { padding: 9px 0; }
    etiqueta los dicen la cabecera y la cronología de debajo (salían dos veces) */
 .adv-fila[aria-expanded="true"] :is(.adv-dura, .adv-que, .adv-llega, .adv-alcance) { display: none; }
 .adv-fila[aria-expanded="true"] { grid-template-areas: "hora chev"; }
+.adv-fila[aria-expanded="true"] .adv-rango:has(.adv-sal) > :not(.adv-sal) { display: none; }     /* la llegada, en la cabecera de debajo */

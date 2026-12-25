@@ -1,5 +1,5 @@
 """#553 (dirección): el detalle de un viaje en «Ir» estaba saturado. Pasa a ser una cronología limpia, como Google Maps pero con lo de
-Garaiz: la fila abierta da «salida – llegada» y, debajo, la duración en grande y las fichas del recorrido («andar 13 › [35] › andar 4»),
+Garaiz: la fila abierta deja la salida y, debajo, tres líneas: la duración en grande, la llegada y las fichas («andar 13 › [35] › andar 4»),
 sin repetir nada (probador: la hora y la parada de subida, los metros y «→ destino» salían dos veces); y una
 fila por cosa con la hora a la derecha: la salida, «Camina N min (X m)», la parada de subida con la hora en grande y, dentro de la barra
 del color de la línea, la línea y el sentido, si es en directo, con retraso o según horario y «en N min»; las paradas que se pasan,
@@ -43,7 +43,8 @@ const conTramo = (it, k, cambio) => ({ ...it, tramos: it.tramos.map((x, i) => (i
 const pie = (salida, llegada, minutos, metros) => ({ tipo: 'pie', salida, llegada, minutos, metros, desde: { id: 'origen', nombre: 'casa' }, hasta: { id: 'destino', nombre: 'Destino' } });
 const andando = { salida: '14:17', llegada: '14:42', duracion_min: 25, transbordos: 0, tramos: [pie('14:17', '14:42', 25, 1900)] };
 console.log(JSON.stringify({
-  cab: tres(() => ({ dura: bloque(det(uno), 'vj-dura'), fichas: bloque(det(uno), 'vj-fichas'),
+  cab: tres(() => ({ dura: bloque(det(uno), 'vj-dura'), llega: bloque(det(uno), 'vj-llega'), fichas: bloque(det(uno), 'vj-fichas'),
+    pasada: /<span class="vj-pasada" aria-hidden="true"><\/span>/.test(det(uno)), pasadaAndando: /vj-pasada/.test(det(andando)),
     oidas: (det(uno).split('vj-fichas')[1].split('</p>')[0].match(/<span class="sr">([^<]*)<\/span>/g) || []).map((x) => x.replace(/<[^>]+>/g, '')) })),
   filas: tres(() => filas(det(uno))),
   transbordo: filas(det(dos)).map((f) => f[0]), barras: (det(dos).match(/<li class="adv-bus" style="--c:#[0-9a-f]{6}">/gi) || []).length,
@@ -57,7 +58,8 @@ console.log(JSON.stringify({
   retraso: bloque(det(conTramo(uno, 1, { tiempo_real: true, retraso_salida_min: 4 })), 'vj-estado'),
   directo: bloque(det(conTramo(uno, 1, { tiempo_real: true, retraso_salida_min: 0 })), 'vj-estado'),
   falta: [v.textoFalta('14:20', momento, ya), v.textoFalta('15:20', momento, ya), v.textoFalta('15:21', momento, ya), v.textoFalta('14:19', momento, ya)],
-  aprox: (() => { const h = v.htmlDetalle(uno, 'Miramon', true, momento, '', ya); return { dura: bloque(h, 'vj-dura'), origen: filas(h)[0], fin: filas(h).at(-1) }; })(),
+  aprox: (() => { const h = v.htmlDetalle(uno, 'Miramon', true, momento, '', ya); return { dura: bloque(h, 'vj-dura'), llega: bloque(h, 'vj-llega'), origen: filas(h)[0], fin: filas(h).at(-1) }; })(),
+  aproxAndando: bloque(v.htmlDetalle(andando, 'Miramon', true, momento, '', ya), 'vj-llega'),
   // un paseo de relleno (≤ 50 m y ≤ 1 min: cruzar a la parada de al lado) no lleva fila ni ficha; el acceso a la estación, siempre
   relleno: (() => { const it = conTramo(dos, 2, { minutos: 1, metros: 20 }), h = det(it);
     return { filas: filas(h).map((f) => f[0]), fichas: bloque(h, 'vj-fichas'), corto: v.relleno({ tipo: 'pie', minutos: 1, metros: 60 }), acceso: v.relleno({ tipo: 'acceso', minutos: 0 }) }; })(),
@@ -87,10 +89,13 @@ class TestDetalleCronologia553(unittest.TestCase):
         if self.error:
             self.fail(self.error)
 
-    def test_cabecera_duracion_y_fichas_sin_repetir_la_fila(self):
+    def test_cabecera_en_tres_lineas(self):
         c = self.r['cab']
-        self.assertEqual([c['es']['dura'], c['es']['fichas']], ['41 min', '13 › 35 › 4'], '«salida – llegada» lo dice la fila abierta, encima')
-        self.assertEqual(c['eu']['dura'], '41 min')
+        self.assertEqual([c['es']['dura'], c['es']['llega'], c['es']['fichas']], ['41 min', 'Llegada 14:58', '13 › 35 › 4'])
+        self.assertEqual(c['eu']['llega'], 'Iritsiera 14:58')
+        self.assertEqual(c['en']['llega'], 'Arrival 14:58')
+        self.assertTrue(c['es']['pasada'], '«Hora de salir pasada» tiene su sitio en la línea de la llegada (lo llena planifica.js)')
+        self.assertFalse(c['es']['pasadaAndando'], 'andando no caduca')
         self.assertEqual(c['es']['oidas'], ['13 min a pie', '4 min a pie'], 'las fichas de andar se oyen con su unidad')
         self.assertEqual(c['eu']['oidas'], ['13 min oinez', '4 min oinez'])
 
@@ -143,6 +148,8 @@ class TestDetalleCronologia553(unittest.TestCase):
         self.assertIsNone(a['dura'])
         self.assertEqual(a['origen'], ['vj-punto vj-origen', 'Salida'], 'la hora de salir sale del paseo inventado (Q43)')
         self.assertEqual(a['fin'], ['vj-punto adv-fin', 'Miramon 14:58'], 'la llegada del bus sí se sabe')
+        self.assertEqual(a['llega'], 'Llegada 14:58')
+        self.assertIsNone(self.r['aproxAndando'], 'andando desde ±5 km, la llegada no se sabe')
 
     def test_los_paseos_de_relleno_no_llevan_fila_ni_ficha(self):
         r = self.r['relleno']
@@ -169,6 +176,8 @@ class TestDetalleCronologia553(unittest.TestCase):
         self.assertRegex(js, r"v\.desplazar = false; const ir = \(\) => \$p\(`#adv-fila-\$\{i\}`\)\?\.scrollIntoView\(\{ block: 'start' \}\)")
         css = (FRONTAL / 'estilo.css').read_text(encoding='utf-8')
         self.assertIn('.adv-fila[aria-expanded="true"] :is(.adv-dura, .adv-que, .adv-llega, .adv-alcance) { display: none; }', css)
+        self.assertIn('.adv-fila[aria-expanded="true"] .adv-rango:has(.adv-sal) > :not(.adv-sal) { display: none; }', css)
+        self.assertRegex(js, r"\$p\(`#adv-det-\$\{b\.dataset\.i\} \.vj-pasada`\);[^\n]*\n\s*if \(aviso\) aviso\.textContent = pasada \? t\('Hora de salir pasada'\) : '';")
 
 
 def visible(h):

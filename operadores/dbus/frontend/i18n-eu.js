@@ -207,6 +207,7 @@ const EU = {
   /* #503, llegada antes de las 04:00; euskera B6 */ 'Para llegar antes de las {h}, busca por hora de salida.': '{h} baino lehen iristeko, bilatu irteteko orduaren arabera.',
   /* #537, horas lejanas de Renfe; euskera B6 */ 'aprox.': 'inguru',
   /* #537, horas lejanas de Renfe; euskera B6 */ 'aproximadamente': 'gutxi gorabehera',
+  /* #553, detalle del viaje; euskera B6 */ 'Llegada {h}': 'Iritsiera {h}',
   /* #553, detalle del viaje; euskera B6 */ 'Salida': 'Irteera',
   /* #553, detalle del viaje; euskera B6 */ 'Camina {n} min ({m})': 'Oinez {n} min ({m})',
   /* #553, detalle del viaje; euskera B6 */ 'Camina {n} min': 'Oinez {n} min',
