@@ -207,7 +207,6 @@ const EN = {
   /* #503, llegada antes de las 04:00 */ 'Para llegar antes de las {h}, busca por hora de salida.': 'To arrive before {h}, search by departure time.',
   /* #537, horas lejanas de Renfe */ 'aprox.': 'approx.',
   /* #537, horas lejanas de Renfe */ 'aproximadamente': 'approximately',
-  /* #553, detalle del viaje */ 'Llegada {h}': 'Arrival {h}',
   /* #553, detalle del viaje */ 'Salida': 'Start',
   /* #553, detalle del viaje */ 'Camina {n} min ({m})': 'Walk {n} min ({m})',
   /* #553, detalle del viaje */ 'Camina {n} min': 'Walk {n} min',

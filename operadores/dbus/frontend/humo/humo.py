@@ -3973,7 +3973,7 @@ JS_ADV_FILAS = """() => {
   return { desborda: cuerpo.scrollWidth > cuerpo.clientWidth + 1, notaPartida, filas: [...document.querySelectorAll('#adv-lista .adv-fila')].map((f) => {
     // La fila «A pie» (#234) no tiene tercera línea (.adv-llega): se mide lo que hay
     const r = caja(f), h = caja(f.querySelector('.adv-hora')), q = caja(f.querySelector('.adv-que')), l = caja(f.querySelector('.adv-llega')), c = caja(f.querySelector('.chev'));
-    const fuera = [h, q, l, c].filter(Boolean).some((x) => x.left < r.left - 1 || x.right > r.right + 1);
+    const fuera = [h, q, l, c].filter((x) => x && x.width).some((x) => x.left < r.left - 1 || x.right > r.right + 1);
     return { texto: f.innerText.replace(/\\s+/g, ' ').trim(), alto: r.height, solapa: pisa(h, q) || pisa(h, l) || pisa(q, c) || pisa(l, c) || pisa(q, l), fuera };
   }), botones: [...document.querySelectorAll('#adv .adv-cuando button, #adv .adv-dias button, .lugar-sug, #adv-borrar:not([hidden])')]
     .filter((b) => b.checkVisibility()).map((b) => { const r = caja(b); return { t: b.innerText.trim() || b.getAttribute('aria-label'), alto: r.height, ancho: r.width,

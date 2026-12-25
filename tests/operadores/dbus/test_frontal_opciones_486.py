@@ -267,7 +267,7 @@ class TestMenosAPieVeraz486(unittest.TestCase):
     def test_un_tramo_de_menos_de_un_minuto_dice_1_min(self):
         c = self.r['cortos']
         self.assertTrue(c and not any(' 0 min' in x or x.split(' ')[1:2] == ['0'] for x in c), c)
-        self.assertIn('Camina 1 min (30 m)', c)
+        self.assertEqual(c, ['Camina 2 min (180 m)', 'Camina 2 min (100 m)'], '#553: el paseo de 30 m hasta el destino es relleno: sin fila')
 
 
 class TestEtiquetaRapidezVeraz486(unittest.TestCase):

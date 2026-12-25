@@ -298,8 +298,11 @@ export function desplazarALista({ cuerpo, nota = null, notaFin = null, fila, zoo
 // paseo («Camina 19 min (1,3 km)»), cada vehículo con una barra de su color de la parada de subida a la de bajada (dentro, línea y
 // sentido, si es en directo, con retraso o según horario y «en N min»; las paradas que se pasan, plegadas) y la llegada. El raíl
 // repite el dibujo del mapa: punteado gris a pie, color de la línea en el vehículo, ● salida y ■ destino. Sin operador (lo dicen la
-// placa y el color), sin «otras salidas». Desde la zona aproximada, sin lo que sale del paseo inventado (Q43)
-export const EN_MIN_MAX = 60;
+// placa y el color), sin «otras salidas». Desde la zona aproximada, sin lo que sale del paseo inventado (Q43). Nada se repite (probador):
+// la fila de la opción, abierta, deja solo «salida – llegada» (CSS) y la cabecera no la repite; un paseo de RELLENO_M o menos y 1 min
+// o menos (cruzar a la parada de al lado) no lleva fila ni ficha. El acceso a las estaciones, siempre
+export const EN_MIN_MAX = 60, RELLENO_M = 50;
+export const relleno = (x) => x?.tipo === 'pie' && !esAcceso(x) && Number(x.metros) < RELLENO_M && (Number(x.minutos) || 0) <= 1;
 // «en 23 min» o «ahora», solo si sale dentro de EN_MIN_MAX; pasado o lejos, nada. Caduca: planifica.js lo repinta con la revisión
 export const textoFalta = (h, momento = null, ya = relojMadrid()) => { const f = faltaHasta(h, momento, ya);
   return f < 0 || f > EN_MIN_MAX ? '' : f === 0 ? t('ahora') : t('en {n} min', { n: f }); };
@@ -310,7 +313,7 @@ const textoPie = (x, k, aprox) => { const n = Math.max(1, Number(x.minutos) || 0
 function fichas(it, aprox) {
   const f = (it.tramos || []).flatMap((x, k) => (esAcceso(x) ? [] : x.tipo !== 'pie' ? [placa(x)]
     : pieIncierto(x, k, aprox) ? [`<span class="vj-ficha">${PIE}<span class="sr">${esc(t('A pie'))}</span></span>`]
-      : Number(x.minutos) >= 1 || !tramosVehiculo(it).length ? [`<span class="vj-ficha">${PIE}<span aria-hidden="true">${Math.max(1, Number(x.minutos) || 0)}</span><span class="sr">${
+      : !relleno(x) || !tramosVehiculo(it).length ? [`<span class="vj-ficha">${PIE}<span aria-hidden="true">${Math.max(1, Number(x.minutos) || 0)}</span><span class="sr">${
         esc(t('{n} min a pie', { n: Math.max(1, Number(x.minutos) || 0) }))}</span></span>`] : []));
   return `<p class="vj-fichas">${f.join('<span class="vj-tras" aria-hidden="true">›</span>')}</p>`;
 }
@@ -324,16 +327,15 @@ function paradasPlegadas(x) {
 }
 export function htmlDetalle(it, destino, aprox = false, momento = null, origen = '', ya = relojMadrid()) {
   const hora = horas(momento?.hora ?? it.salida), tramos = it.tramos || [], v = tramosVehiculo(it), andando = !v.length;
-  const llega = aprox && andando ? '' : hora(it.llegada) + marcaAprox(llegadaAprox(it, momento));     // andando desde ±5 km, la llegada tampoco se sabe
-  const cab = `<div class="vj-cab">${aprox ? '' : `<p class="vj-dura">${textoDuracion(it.duracion_min)}</p>`}${
-    llega ? `<p class="vj-llega">${t('Llegada {h}', { h: llega })}</p>` : ''}${fichas(it, aprox)}</div>${
+  // «salida – llegada» ya lo dice la fila abierta, encima: la cabecera da la duración en grande y las fichas
+  const cab = `<div class="vj-cab">${aprox ? '' : `<p class="vj-dura">${textoDuracion(it.duracion_min)}</p>`}${fichas(it, aprox)}</div>${
     esFestivoEstimado(it, tramos) ? `<p class="vj-aviso">${esc(t('Festivo, horario estimado'))}</p>` : ''}`;
   const alcance = textoAlcance(it);
   const filas = tramos.map((x, k) => {
     if (esAcceso(x)) return `<li class="adv-pie adv-acceso">${esc(t(x.accion === 'salir' ? '{n} min · salir de la estación' : '{n} min · bajar al andén', { n: minutosAcceso(x) }))}</li>`;
     if (x.tipo === 'pie') {
       const sale = k === 0 ? fila('vj-origen', origen || t('Salida'), pieIncierto(x, k, aprox) ? '' : hora(x.salida), `<span class="vj-marca">${svgExtremo('origen')}</span>`) : '';
-      return Number(x.metros) > 0 || Number(x.minutos) > 0 || pieIncierto(x, k, aprox) ? `${sale}<li class="adv-pie">${esc(textoPie(x, k, aprox))}</li>` : sale;
+      return !relleno(x) || pieIncierto(x, k, aprox) || andando ? `${sale}<li class="adv-pie">${esc(textoPie(x, k, aprox))}</li>` : sale;
     }
     const en = textoFalta(x.salida, momento, ya);
     const estado = etiquetaSalida({ tiempo_real: x.tiempo_real, retraso_s: Number.isFinite(x.retraso_salida_min) ? x.retraso_salida_min * 60 : null });
@@ -345,7 +347,7 @@ export function htmlDetalle(it, destino, aprox = false, momento = null, origen =
       ${paradasPlegadas(x)}
       <div class="vj-baja"><span class="vj-nombre">${esc(x.hasta.nombre)}</span><span class="vj-h">${hora(x.llegada)}${marcaAprox(horaAprox(x, x.llegada, momento))}</span></div></li>`;
   }).join('');
-  const fin = llega && hora(it.llegada) + marcaAprox(llegadaAprox(it, momento));     // «(+1 día)» ya lo lleva la cabecera
+  const fin = aprox && andando ? '' : hora(it.llegada) + marcaAprox(llegadaAprox(it, momento));     // andando desde ±5 km, la llegada tampoco se sabe
   return `${cab}<ol class="adv-pasos vj-crono">${filas}${fila('adv-fin', destino, fin, `<span class="vj-marca">${svgExtremo('destino')}</span>`)}</ol>
     <button type="button" class="boton-borde adv-ver">${t('Ver en el mapa')}</button>`;
 }

@@ -321,7 +321,9 @@ import { crearOpcionesRuta, horaTope, cumple, llegadaMuyTemprana, textoLlegadaTe
     const abrir = v.abierta !== i;
     pintarDetalle(abrir ? i : -1);
     if (!abrir) { extremos(); return; }
-    mediaAltura({ conservarBaja: true });                // si el viaje ya necesitaba la hoja más baja, sigue así
+    mediaAltura({ conservarBaja: true });                // si el viaje ya necesitaba la hoja más baja, sigue así: el mapa enseña el viaje (#439)
+    // #553 (probador): la opción abierta sube arriba de la hoja, con toda la hoja para su detalle (la 3.ª se abría fuera de la vista)
+    v.desplazar = false; const ir = () => $p(`#adv-fila-${i}`)?.scrollIntoView({ block: 'start' }); requestAnimationFrame(ir); setTimeout(ir, 260);
     dibujar(v.datos.itinerarios[i]);
   }
   const punto = (ll, para) => L.marker(ll, { pane: 'planPuntos', interactive: false, keyboard: false,      // ● salida, ■ destino (#410)
