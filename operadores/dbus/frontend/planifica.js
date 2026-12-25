@@ -296,7 +296,7 @@ import { crearOpcionesRuta, horaTope, cumple, llegadaMuyTemprana, textoLlegadaTe
       const pasada = salidaPasada(v.datos.itinerarios[Number(b.dataset.i)], v.momento, ahora, v.aprox);
       alguna ||= pasada;
       const aviso = $p(`#adv-det-${b.dataset.i} .vj-pasada`);     // #553: con el detalle abierto, también en su cabecera
-      if (aviso) aviso.textContent = pasada ? t('Hora de salir pasada') : '';
+      aviso?.classList.toggle('si', pasada);
       if (b.classList.contains('adv-pasada') === pasada) return;
       b.classList.toggle('adv-pasada', pasada);
       b.querySelectorAll('.adv-caducada').forEach((x) => x.remove());

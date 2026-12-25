@@ -299,7 +299,7 @@ export function desplazarALista({ cuerpo, nota = null, notaFin = null, fila, zoo
 // sentido, si es en directo, con retraso o según horario y «en N min»; las paradas que se pasan, plegadas) y la llegada. El raíl
 // repite el dibujo del mapa: punteado gris a pie, color de la línea en el vehículo, ● salida y ■ destino. Sin operador (lo dicen la
 // placa y el color), sin «otras salidas». Desde la zona aproximada, sin lo que sale del paseo inventado (Q43). Nada se repite (probador):
-// la fila de la opción, abierta, deja solo la salida (CSS) y la cabecera da la llegada; un paseo de RELLENO_M o menos y 1 min
+// la fila de la opción, abierta, se queda en su ⌄ (CSS) y la cabecera da duración y llegada; un paseo de RELLENO_M o menos y 1 min
 // o menos (cruzar a la parada de al lado) no lleva fila ni ficha. El acceso a las estaciones, siempre
 export const EN_MIN_MAX = 60, RELLENO_M = 50;
 export const relleno = (x) => x?.tipo === 'pie' && !esAcceso(x) && Number(x.metros) < RELLENO_M && (Number(x.minutos) || 0) <= 1;
@@ -310,12 +310,12 @@ const PIE = '<svg class="vj-pie" viewBox="0 0 24 24" aria-hidden="true"><circle 
 const dist = (m) => metros(Math.round(m / 10) * 10).replace(' ', '\u00a0');     // 996 m es «1,0 km», no «1000 m»
 const textoPie = (x, k, aprox) => { const n = Math.max(1, Number(x.minutos) || 0), m = Number(x.metros) > 0 ? dist(x.metros) : '';
   return pieIncierto(x, k, aprox) ? t('A pie') : m ? t('Camina {n} min ({m})', { n, m }) : t('Camina {n} min', { n }); };
-function fichas(it, aprox) {
+function fichas(it, aprox, cola = '') {
   const f = (it.tramos || []).flatMap((x, k) => (esAcceso(x) ? [] : x.tipo !== 'pie' ? [placa(x)]
     : pieIncierto(x, k, aprox) ? [`<span class="vj-ficha">${PIE}<span class="sr">${esc(t('A pie'))}</span></span>`]
       : !relleno(x) || !tramosVehiculo(it).length ? [`<span class="vj-ficha">${PIE}<span aria-hidden="true">${Math.max(1, Number(x.minutos) || 0)}</span><span class="sr">${
         esc(t('{n} min a pie', { n: Math.max(1, Number(x.minutos) || 0) }))}</span></span>`] : []));
-  return `<p class="vj-fichas">${f.join('<span class="vj-tras" aria-hidden="true">›</span>')}</p>`;
+  return `<p class="vj-fichas">${f.join('<span class="vj-tras" aria-hidden="true">›</span>')}${cola}</p>`;
 }
 const fila = (clase, nombre, h, marca = '') => `<li class="vj-punto ${clase}">${marca}<span class="vj-nombre">${esc(nombre)}</span><span class="vj-h">${h}</span></li>`;
 const minTramo = (x) => Math.max(0, aMin(x.llegada) - aMin(x.salida));
@@ -327,11 +327,12 @@ function paradasPlegadas(x) {
 }
 export function htmlDetalle(it, destino, aprox = false, momento = null, origen = '', ya = relojMadrid()) {
   const hora = horas(momento?.hora ?? it.salida), tramos = it.tramos || [], v = tramosVehiculo(it), andando = !v.length;
-  // Tres líneas: duración, llegada y fichas (la fila abierta, encima, deja solo la salida). «Hora de salir pasada» va en la línea de la
-  // llegada, a la derecha (`.vj-pasada`, la llena planifica.js): aparece con el tiempo sin mover nada (#247)
+  // #553: «23 min · Llegada 11:27» en una línea y debajo las fichas; la fila abierta se queda en su ⌄ (CSS), sin repetir la salida.
+  // «Hora de salir pasada» va a la derecha de las fichas, siempre en su sitio y oculta (`.vj-pasada`; planifica.js la enciende): aparece sin mover nada (#247)
   const llega = aprox && andando ? '' : hora(it.llegada) + marcaAprox(llegadaAprox(it, momento));     // andando desde ±5 km, la llegada tampoco se sabe
-  const cab = `<div class="vj-cab">${aprox ? '' : `<p class="vj-dura">${textoDuracion(it.duracion_min)}</p>`}${llega ? `<p class="vj-llega"><span>${
-    t('Llegada {h}', { h: llega })}</span>${andando ? '' : '<span class="vj-pasada" aria-hidden="true"></span>'}</p>` : ''}${fichas(it, aprox)}</div>${
+  const linea = [aprox ? '' : `<span class="vj-min">${textoDuracion(it.duracion_min)}</span>`, llega ? `<span class="vj-llega">${t('Llegada {h}', { h: llega })}</span>` : '']
+    .filter(Boolean).join('<span class="vj-sep" aria-hidden="true"> · </span>');
+  const cab = `<div class="vj-cab">${linea ? `<p class="vj-dura">${linea}</p>` : ''}${fichas(it, aprox, andando ? '' : `<span class="vj-pasada" aria-hidden="true">${esc(t('Hora de salir pasada'))}</span>`)}</div>${
     esFestivoEstimado(it, tramos) ? `<p class="vj-aviso">${esc(t('Festivo, horario estimado'))}</p>` : ''}`;
   const alcance = textoAlcance(it);
   const filas = tramos.map((x, k) => {
