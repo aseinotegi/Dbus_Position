@@ -4,6 +4,14 @@ Versiones 0.x mientras el producto no esté lanzado (la 1.0.0 será el lanzamien
 tiene su etiqueta en Git (`git checkout v0.9.0`). Lo que cambia cada día, con más detalle, está en
 [docs/diario.md](docs/diario.md); lo pendiente, en [docs/oportunidades.md](docs/oportunidades.md).
 
+## [0.105.4] · 26/12/2026 · Las paradas siguen en el mapa aunque su operador no tenga servicio
+
+**Qué cambia:**
+- Las paradas de un operador sin ningún servicio en el día siguen en el mapa y en su ficha, sin salidas. Antes desaparecían y la ficha daba error, como en algunos festivos con los urbanos que no tienen horario de domingo.
+- La ficha de parada recibe todas las líneas que pasan por ella, circulen o no hoy. Así se podrán mostrar los avisos del operador, como el de horarios a partir del 1 de enero, también en paradas sin salidas (la parte de la pantalla va en la siguiente versión).
+
+**Por qué:** desde el 1 de enero siete urbanos se quedan sin horarios publicados y sus paradas habrían desaparecido de la app (#520).
+
 ## [0.105.3] · 25/12/2026 · Ir: el detalle del viaje, como una cronología limpia
 
 **Qué cambia:**
