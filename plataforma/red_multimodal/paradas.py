@@ -126,9 +126,15 @@ def anotar(red):
         nombre, municipio = separar(p['nombre_original'], p['operador'], p['modos'], conocidos)
         p.update(nombre=nombre, municipio=municipio)
     red['municipios'] = sorted(conocidos.values())
+    # Paradas sin servicio hoy (#520): mismo nombre y municipio que tendrían, pero sin lugar (no son del buscador)
+    fuera = red.get('paradas_sin_servicio') or {}
+    for p in fuera.values():
+        p.setdefault('nombre_original', p['nombre'])
+        nombre, municipio = separar(p['nombre_original'], p['operador'], p['modos'], conocidos)
+        p.update(nombre=nombre, municipio=municipio)
     # Municipio de las estaciones y paradas sin él: el de la parada con municipio más cercana (≤ 1,5 km)
-    conocidas = [(p['lat'], p['lon'], p['municipio']) for p in paradas.values() if p['municipio']]
-    for p in paradas.values():
+    conocidas = [(p['lat'], p['lon'], p['municipio']) for p in (*paradas.values(), *fuera.values()) if p['municipio']]
+    for p in (*paradas.values(), *fuera.values()):
         if not p['municipio'] and conocidas:
             d, m = min((distancia_m((p['lat'], p['lon']), (la, lo)), m) for la, lo, m in conocidas)
             p['municipio'] = m if d <= 1500 else None

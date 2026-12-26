@@ -29,7 +29,8 @@ const EN = {
   'Sin conexión con el servidor': 'No connection to the server',
   // Avisos de los operadores
   'Avisos': 'Service alerts', '1 aviso': '1 alert', '{n} avisos': '{n} alerts', 'Más información': 'More information',
-  'Hay avisos': 'There are alerts', 'con avisos': 'with alerts',
+  'con avisos': 'with alerts',
+  'Hay avisos': 'There are alerts',
   // Tiempos
   /* #317 */ 'lun.': 'Mon', 'mar.': 'Tue', 'mié.': 'Wed', 'jue.': 'Thu', 'vie.': 'Fri', 'sáb.': 'Sat', 'dom.': 'Sun', 'ahora': 'now', 'Pasando': 'Arriving', 'en directo': 'live', 'horario': 'scheduled', 'con retraso': 'delayed', 'adelantado': 'early',
   /* #317, la franja separa lo grabado de lo de ahora */ 'Buses del mapa grabados el {dia} a las {hora} (×{ritmo})': 'Map buses recorded on {dia} at {hora} (×{ritmo})', 'Horas y viajes de ahora': 'Current times and trips',
@@ -207,4 +208,11 @@ const EN = {
   /* #503, llegada antes de las 04:00 */ 'Para llegar antes de las {h}, busca por hora de salida.': 'To arrive before {h}, search by departure time.',
   /* #537, horas lejanas de Renfe */ 'aprox.': 'approx.',
   /* #537, horas lejanas de Renfe */ 'aproximadamente': 'approximately',
+  /* #553, detalle del viaje */ 'Llegada {h}': 'Arrival {h}',
+  /* #553, detalle del viaje */ 'Salida': 'Start',
+  /* #553, detalle del viaje */ 'Camina {n} min ({m})': 'Walk {n} min ({m})',
+  /* #553, detalle del viaje */ 'Camina {n} min': 'Walk {n} min',
+  /* #553, detalle del viaje */ '1 parada ({m} min)': '1 stop ({m} min)',
+  /* #553, detalle del viaje */ '{n} paradas ({m} min)': '{n} stops ({m} min)',
+  /* #553, detalle del viaje */ 'Festivo, horario estimado': 'Holiday, estimated timetable',
 };

@@ -3973,7 +3973,7 @@ JS_ADV_FILAS = """() => {
   return { desborda: cuerpo.scrollWidth > cuerpo.clientWidth + 1, notaPartida, filas: [...document.querySelectorAll('#adv-lista .adv-fila')].map((f) => {
     // La fila «A pie» (#234) no tiene tercera línea (.adv-llega): se mide lo que hay
     const r = caja(f), h = caja(f.querySelector('.adv-hora')), q = caja(f.querySelector('.adv-que')), l = caja(f.querySelector('.adv-llega')), c = caja(f.querySelector('.chev'));
-    const fuera = [h, q, l, c].filter(Boolean).some((x) => x.left < r.left - 1 || x.right > r.right + 1);
+    const fuera = [h, q, l, c].filter((x) => x && x.width).some((x) => x.left < r.left - 1 || x.right > r.right + 1);
     return { texto: f.innerText.replace(/\\s+/g, ' ').trim(), alto: r.height, solapa: pisa(h, q) || pisa(h, l) || pisa(q, c) || pisa(l, c) || pisa(q, l), fuera };
   }), botones: [...document.querySelectorAll('#adv .adv-cuando button, #adv .adv-dias button, .lugar-sug, #adv-borrar:not([hidden])')]
     .filter((b) => b.checkVisibility()).map((b) => { const r = caja(b); return { t: b.innerText.trim() || b.getAttribute('aria-label'), alto: r.height, ancho: r.width,
@@ -7707,7 +7707,8 @@ def comprobar_viaje_aproximado_368(nav, base, cache, lengua, capturas=None):
         tocar(pag, f'#adv-fila-{i}')
         pag.wait_for_selector(f'#adv-det-{i} .adv-pie', timeout=3000)
         pies = ev(f"[...document.querySelectorAll('#adv-det-{i} .adv-pie')].map((e) => e.innerText)")
-        if len(pies) != 2 or A_PIE.search(pies[0]) or METROS.search(pies[0]) or ev("t('A pie')") not in pies[0] or not A_PIE.search(pies[1]):
+        minutos = re.compile(r'\d+\s*min')          # #553: «Camina 6 min (450 m)»
+        if len(pies) != 2 or minutos.search(pies[0]) or METROS.search(pies[0]) or ev("t('A pie')") not in pies[0] or not minutos.search(pies[1]):
             fallos.append(f'{donde}: el primer tramo a pie va sin minutos ni metros y el último con los suyos ({pies})')
         foto('3-viaje')
         tocar(pag, '#adv-aprox-afinar')                   # «Afinar», como el de Cerca: Origen con el foco
@@ -8424,8 +8425,8 @@ def comprobar_opciones_486(nav, base, cache, lengua, ancho, capturas=None, grand
             if esperado[abrir]['accesos']:
                 pasos = pag.evaluate(f"""(acc) => [...document.querySelectorAll('#adv-det-{abrir} li.adv-acceso')].map((li, k) => {{
                   li.scrollIntoView({{ block: 'center' }}); const r = li.getBoundingClientRect();
-                  return {{ texto: [...li.children].map((x) => x.textContent.trim()).join(' '), ve: li.checkVisibility() && r.width > 0 && r.height > 0,
-                    quiere: acc[k] ? acc[k][0] + ' ' + t(acc[k][1] === 'salir' ? '{{n}} min · salir de la estación' : '{{n}} min · bajar al andén', {{ n: acc[k][2] }}) : null }}; }})""",
+                  return {{ texto: li.textContent.trim(), ve: li.checkVisibility() && r.width > 0 && r.height > 0,
+                    quiere: acc[k] ? t(acc[k][1] === 'salir' ? '{{n}} min · salir de la estación' : '{{n}} min · bajar al andén', {{ n: acc[k][2] }}) : null }}; }})""",
                                       esperado[abrir]['accesos'])
                 if len(pasos) != len(esperado[abrir]['accesos']) or any(p['texto'] != p['quiere'] or not p['ve'] for p in pasos):
                     fallos.append(f'{donde}: en el detalle, bajar al andén y salir de la estación no son pasos propios a la vista ({pasos})')

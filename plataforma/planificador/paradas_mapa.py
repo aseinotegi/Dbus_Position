@@ -58,10 +58,28 @@ def con_madrugada(red, manana, ahora_s, horizonte_s=VENTANA_S):
     return dict(red, paradas=paradas, patrones=patrones)
 
 
+def parada(red, pid):
+    """La parada ``pid`` de ``red``, también si hoy no tiene ningún viaje (``paradas_sin_servicio``, #520); o None."""
+    return red['paradas'].get(pid) or (red.get('paradas_sin_servicio') or {}).get(pid)
+
+
+def lineas_parada(red, pid, orden=None):
+    """[{operador_id, grupo, linea}] de todas las líneas que pasan por ``pid`` según el GTFS vigente, circulen o no
+    hoy (#520), en el orden de ``orden`` (por defecto, alfabético). La parada es de un solo operador: el de su
+    carpeta."""
+    p = parada(red, pid)
+    if p is None:
+        return []
+    nombres = (red.get('lineas_parada') or {}).get(pid, ())
+    return [{'operador_id': p['operador'], 'grupo': grupo(p['operador']), 'linea': n}
+            for n in sorted(nombres, key=orden)]
+
+
 def lista(red):
-    """[[id, nombre, municipio, lat, lon, grupo, tipo]] compacto para dibujar todas las paradas (tipo: tren o bus)."""
+    """[[id, nombre, municipio, lat, lon, grupo, tipo]] compacto para dibujar todas las paradas (tipo: tren o bus),
+    también las que hoy no tienen ningún viaje (#520): siguen en el mapa con su ficha y sus avisos."""
     salida = []
-    for pid, p in red['paradas'].items():
+    for pid, p in (*red['paradas'].items(), *(red.get('paradas_sin_servicio') or {}).items()):
         tipo = 'tren' if set(p.get('modos') or ()) & {'tren', 'metro', 'funicular'} else 'bus'
         salida.append([pid, p['nombre'], p.get('municipio'), round(p['lat'], 6), round(p['lon'], 6),
                        grupo(p['operador']), tipo])

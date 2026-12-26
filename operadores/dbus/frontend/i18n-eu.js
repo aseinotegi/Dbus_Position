@@ -30,7 +30,8 @@ const EU = {
   // Tiempos
   // Avisos de los operadores
   'Avisos': 'Oharrak', '1 aviso': 'Ohar 1', '{n} avisos': '{n} ohar', 'Más información': 'Informazio gehiago',
-  'Hay avisos': 'Oharrak daude', 'con avisos': 'oharrekin',
+  'con avisos': 'oharrekin',
+  'Hay avisos': 'Oharrak daude',
   /* #317, euskera B6 */ 'lun.': 'al.', 'mar.': 'ar.', 'mié.': 'az.', 'jue.': 'og.', 'vie.': 'or.', 'sáb.': 'lr.', 'dom.': 'ig.', 'ahora': 'orain', 'Pasando': 'Pasatzen', 'en directo': 'zuzenean', 'horario': 'ordutegia', 'con retraso': 'atzeratuta', 'adelantado': 'aurreratuta',
   /* #317, la franja separa lo grabado de lo de ahora; euskera B6 */ 'Buses del mapa grabados el {dia} a las {hora} (×{ritmo})': 'Mapako autobusak, {dia}, {hora}ko grabazioa (×{ritmo})', 'Horas y viajes de ahora': 'Oraingo orduak eta bidaiak',
   'Va {n} min tarde respecto a su horario; el tiempo que falta ya lo tiene en cuenta': 'Ordutegiarekiko {n} min berandu doa; falta den denborak kontuan hartzen du jada',
@@ -207,4 +208,11 @@ const EU = {
   /* #503, llegada antes de las 04:00; euskera B6 */ 'Para llegar antes de las {h}, busca por hora de salida.': '{h} baino lehen iristeko, bilatu irteteko orduaren arabera.',
   /* #537, horas lejanas de Renfe; euskera B6 */ 'aprox.': 'inguru',
   /* #537, horas lejanas de Renfe; euskera B6 */ 'aproximadamente': 'gutxi gorabehera',
+  /* #553, detalle del viaje; euskera B6 */ 'Llegada {h}': 'Iritsiera {h}',
+  /* #553, detalle del viaje; euskera B6 */ 'Salida': 'Irteera',
+  /* #553, detalle del viaje; euskera B6 */ 'Camina {n} min ({m})': 'Oinez {n} min ({m})',
+  /* #553, detalle del viaje; euskera B6 */ 'Camina {n} min': 'Oinez {n} min',
+  /* #553, detalle del viaje; euskera B6 */ '1 parada ({m} min)': 'Geltoki 1 ({m} min)',
+  /* #553, detalle del viaje; euskera B6 */ '{n} paradas ({m} min)': '{n} geltoki ({m} min)',
+  /* #553, detalle del viaje; euskera B6 */ 'Festivo, horario estimado': 'Jaieguna, ordutegi estimatua',
 };

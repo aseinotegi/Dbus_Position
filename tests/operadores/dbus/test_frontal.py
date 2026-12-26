@@ -6238,7 +6238,7 @@ const bus = (salida, llegada, tr = null, linea = '29', desde = 'Okendo') => ({ t
   paradas: 4, desde: { nombre: desde }, hasta: { nombre: 'Gros' }, tiempo_real: tr, trazo: [] });
 const it = (tramos, salida, llegada) => ({ salida, llegada, duracion_min: 20, vehiculos: tramos.filter((x) => x.tipo !== 'pie').length, tramos });
 const texto = (h) => h.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
-const etq = (h) => [...h.matchAll(/class="etq (etq-\w+)">([^<]*)</g)].map((m) => [m[1], m[2]]);
+const etq = (h) => [...h.matchAll(/class="etq (etq-\w+)"[^>]*>([^<]*)</g)].map((m) => [m[1], m[2]]);
 const hoy = { fecha: '2026-12-12', hora: '18:00' };
 const buho = it([pie('23:40', '23:45'), bus('23:50', '24:15'), pie('24:15', '24:21')], '23:40', '24:21');
 const madrugada = it([pie('24:01', '24:05'), bus('24:10', '24:40')], '24:01', '24:40');
@@ -6339,7 +6339,7 @@ class TestADondeVas203(unittest.TestCase):
         self.assertEqual(detalle.count('(+1 día)'), 0, detalle)
         self.assertNotIn('24:', detalle)
         self.assertIn('00:15', detalle)
-        self.assertTrue(detalle.endswith('00:21 Gros · Donostia Ver en el mapa'), detalle)
+        self.assertTrue(detalle.endswith('Gros · Donostia 00:21 Ver en el mapa'), detalle)     # #553: la hora, a la derecha
 
     def test_horario_salvo_que_todos_los_vehiculos_lleven_tiempo_real(self):
         f = self.s['filas']
