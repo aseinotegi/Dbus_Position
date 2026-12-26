@@ -7,6 +7,13 @@ Lo que hacemos cada día, con sus cifras y decisiones. Lo más reciente, arriba.
 [CHANGELOG.md](../CHANGELOG.md); pendientes y oportunidades en [oportunidades.md](oportunidades.md); calendario en
 [plan-maestro.md](plan-maestro.md).
 
+## 26/12/2026 — Las paradas siguen en el mapa aunque su operador no tenga servicio (0.105.4, #555)
+
+- **#520 / #555 (0.105.4).** backend-planificador.
+  - `/api/v1/parada` añade `lineas_parada` (contrato v1, solo se añade). Las paradas sin viajes en el día quedan en `red['paradas_sin_servicio']`, fuera de RAPTOR y del buscador, así que el plan no cambia. Red `VERSION` 9: al desplegar se rehacen las redes, con 503 y Retry-After unos minutos.
+  - 5 pruebas con GTFS sintéticos, con un urbano que caduca el 31/12. «Falla antes» en verde (ejecución 51764193001).
+  - Sin revisor ni probador, por la regla del director del 26/12: revisor y probador solo para rutas, horarios y lo urgente. Es un cambio de API que no se ve hasta el PR de frontend de #520.
+
 ## 25/12/2026 — Ir: el detalle del viaje, como una cronología limpia (0.105.3, #554)
 
 - **#553 / #554 (0.105.3).** frontend-cerca.

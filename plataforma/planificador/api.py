@@ -10,7 +10,11 @@
       Horas de 24:00 en adelante: madrugada del día siguiente (búhos). Otro día: solo horario programado.
       503 con Retry-After si la red de ese día aún se prepara (se prepara aparte, nunca en la petición).
   GET /api/v1/estado                                  redes cargadas y último refresco del tiempo real
-  GET /api/v1/avisos                                  avisos de los operadores (Dbus por RSS, Renfe por GTFS-RT)
+  GET /api/v1/paradas                                 todas las paradas de hoy para el mapa (también sin viajes hoy)
+  GET /api/v1/parada?id=dbus:135                      próximas salidas por línea (``lineas``, 2 h) y todas las líneas
+      de la parada aunque no circulen (``lineas_parada``: [{operador_id, grupo, linea}], #520)
+  GET /api/v1/avisos                                  avisos de los operadores (Dbus por RSS, Renfe por GTFS-RT) y de
+      Garaiz (horarios sin publicar); cada aviso trae ``operador`` (id) y ``grupo``
   GET /api/v1/bici                                    estaciones de dBizi con bicis y huecos libres (tiempo real)
   GET /api/v1/bidegorris                              bidegorris de Gipuzkoa (GeoJSON de OpenStreetMap)
   GET /api/v1/vias                                    vías de tren de Gipuzkoa por operador (GeoJSON de OpenStreetMap)
@@ -279,7 +283,12 @@ def crear_app(servicio=None, estaciones_bici=None, bidegorris=None, vias=None):
 
     @app.get('/api/v1/parada')
     def parada(id: str = Query(..., min_length=3, max_length=120, pattern=r'^[\w.\-]+:[\w.:\- ]+$')):
-        """Lo que falta para cada línea en una parada de cualquier operador (hora prevista si hay tiempo real)."""
+        """Lo que falta para cada línea en una parada de cualquier operador (hora prevista si hay tiempo real).
+
+        ``lineas``: solo las que salen en las próximas 2 h. ``lineas_parada`` (añadido en #520, v1 sin romper nada):
+        [{operador_id, grupo, linea}] de todas las líneas que pasan por la parada según el GTFS vigente, también sin
+        salidas próximas o sin servicio hoy, en orden natural; para emparejar avisos por ``operador_id`` y línea.
+        Una parada sin ningún viaje hoy sigue existiendo (200, ``lineas`` vacía); 404 solo si no es de ningún GTFS."""
         r = servicio.salidas_parada(id)
         if r is None:
             raise HTTPException(404, 'Parada desconocida')
@@ -287,6 +296,8 @@ def crear_app(servicio=None, estaciones_bici=None, bidegorris=None, vias=None):
         ahora_ts = time.time()
         return {'id': id, 'nombre': p['nombre'], 'municipio': p.get('municipio'),
                 'operador': operador_texto(p['operador']), 'hora_local': hhmm(ahora_s)[:5],
+                # todas las líneas de la parada, aunque no tengan salidas próximas ni servicio hoy (#520)
+                'lineas_parada': p.get('lineas_parada', []),
                 'lineas': [{'linea': g['linea'], 'destino': g['destino'], 'operador': operador_texto(g['operador']),
                             'operador_id': g['operador'],
                             'grupo': g['grupo'], 'modo': MODOS.get(g['modo'], g['modo']),

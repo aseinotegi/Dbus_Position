@@ -4,7 +4,7 @@ Planificador de viajes (`plataforma/planificador/raptor.py`, RAPTOR sobre `plata
 líneas; lo común está en [comun.md](comun.md). Cada entrada con su PR.
 
 ## Cambios recientes y su porqué
-- **Acceso: 900 m en línea recta** (#224). Espera de transbordo ≤ 60 min (#251). A pie ≤ 30 min compite por coste.
+- Acceso 900 m en recta (#224), transbordo ≤ 60 min (#251), topo 3 + 3 min (#486, tramos 'acceso' al final).
 - **Coste generalizado** (#491, sustituye a los niveles de #486; valores en `criterio.py`): primera = menor
   `coste_opcion` (llegada + pie + estación × 0,5 + 10 min/transbordo + 2 × lo andado hasta la 1.ª parada desde el
   5.º min). 2.ª y 3.ª en `elegir_opciones`: margen de 15 min si no andan más, pagar lo andado (0,75) siendo más
@@ -21,13 +21,16 @@ líneas; lo común está en [comun.md](comun.md). Cada entrada con su PR.
   abarca más de una hora); antes de las 04:00 la API da 422 (falta planificar sobre el día de servicio anterior).
   **Probador en #504:** la hora vale por minutos, como se enseña (`hasta_el_minuto`: 09:14 admite 09:14:59); y hoy
   `no_antes` = ahora: ni se busca ni se da nada que salga antes. Probar siempre con el reloj fijo y una llegada a :30 s.
-- **Topo: 3 + 3 min** (#486): en `acceso()` y `self.pie`; `con_accesos` los separa en tramos 'acceso' al final.
-- **Poda de rodeos** (`sin_rodeos`): tramo que acaba 500 m más lejos del destino, o a bordo > 1,5 × la mejor + 10 min.
-  Se salva si llega 5 min antes o anda 600 m menos que toda opción sin rodeo (#224).
-- **Subir y bajar cerca** (#474): tras cada `_buscar`, `subir_cerca` (mismo viaje, parada que menos se anda,
-  `salida_min`) y `bajar_cerca` (salvo que la otra llegue 5 min antes o más de lo que se ahorra, `BAJAR_ANTES_S`).
+- **Poda de rodeos** (`sin_rodeos`, #224): acaba 500 m más lejos o a bordo > 1,5 × mejor + 10 min; se salva si llega
+  5 min antes o anda 600 m menos. `subir_cerca`/`bajar_cerca` tras cada `_buscar` (#474, `BAJAR_ANTES_S`).
+
+- **Paradas sin servicio** (#520): una parada sin viajes ese día (GTFS caducado) no entra en `red['paradas']`; va en
+  `paradas_sin_servicio` (fuera de RAPTOR y del buscador) y `lineas_parada` da todas sus líneas del GTFS. `VERSION` 9.
+  `/api/v1/parada` añade `lineas_parada: [{operador_id, grupo, linea}]` (v1 aditivo).
 
 ## Trampas
+- **«La parada existe» no es «está en `red['paradas']`»** (#520): usar `paradas_mapa.parada(red, pid)` en todo lo
+  que sea ficha o mapa; `red['paradas']` solo para lo que planifica.
 - **El coste solo mira la llegada: salir 15 min antes para andar 2 min menos salía primero** (E1 de #228).
   `sin_madrugar` compara costes (medio minuto por minuto de salir antes, desde 5 min; con menos, el 33 del F3).
 - **Todo lo que se busca «a partir de» necesita tope** (#491 F4: el 33 de las 22:41 para las 08:15; `SIGUIENTE_MAX_S`).
@@ -36,9 +39,8 @@ líneas; lo común está en [comun.md](comun.md). Cada entrada con su PR.
 - **El criterio por umbrales necesita un filtro de dominancia** (probador en #488), y **un filtro que compara con
   equivalencias puede deshacer la regla de niveles; dominar es ser peor en todo** (revisor en #488): con el transbordo
   = 9 min, el 17 a 823 m quitaba al 33+17 con 3 min a pie. `domina`: a pie real, transbordos y llegada al minuto.
-- **RAPTOR, con el mismo viaje, se queda la primera parada del recorrido** (#474: Otxoki en vez de Txara II). Y la
-  vuelta siguiente de `opciones` debe avanzar con lo que da RAPTOR sin ajustar: con la opción ya subida antes no
-  avanzaba (se perdía el 29). La poda por `mejor[s]` también oculta bajadas que llegan antes.
+- **RAPTOR, con el mismo viaje, se queda la primera parada** (#474); `opciones` avanza con lo que da RAPTOR sin
+  ajustar (se perdía el 29). La poda por `mejor[s]` oculta bajadas que llegan antes.
 - **Un filtro que quita opciones juzga las de andar poco ya retrasadas, y lleva su prueba** (#252: Donostizarra →
   Kursaal). Si una red real no reproduce el caso, fijar las búsquedas (`_planificar`) en la prueba.
 - **Reloj en las pruebas (#214, #243)**: toda prueba con fecha usa `test_reloj_fijo.fijar(test, instante_con_zona,
@@ -49,8 +51,7 @@ líneas; lo común está en [comun.md](comun.md). Cada entrada con su PR.
   vez por semana), en `datos/calles/`; `pie.Calles` lo comparte con todos los `Planificador` (puede llegar después).
 - `Tramo.metros` es la **recta equivalente** (`a_pie(metros)` = tiempo); la API muestra `metros × RODEO` y `trazado`.
 - Paseo corto: recta × 1,3 salvo `desvio()` (×1,25 **y** +150 m); > 15 min, la calle pero nunca menos que la recta.
-- Pegar a la calle solo al nodo más cercano metía rodeos falsos: las paradas a ≤ 60 m comparten acceso
-  (`pie.hermanas`, dos calzadas `CRUZAR_M`, andenes Q1/Q2; CAMBIOS del probador en #259).
+- Paradas a ≤ 60 m comparten acceso a la calle (`pie.hermanas`, `CRUZAR_M`; probador en #259).
 - **Un fichero derivado que no se carga se aparta (`.corrupto`) y se rehace en la misma pasada, y se valida al
   cargarlo** (longitudes, índices, nada al final). Toda consulta al grafo cae a la recta si falla (bloqueo en #259).
 
@@ -66,7 +67,6 @@ líneas; lo común está en [comun.md](comun.md). Cada entrada con su PR.
   `<carpeta>/<sha256>.zip` en enlaces. Casos reales en pruebas: trozo de red (paradas cerca, viajes de esa hora).
 - **PELIGRO: nunca escribir ningún ZIP en `…/red/gtfs/<carpeta>/`.** `ultimo_por_carpeta` ordena por nombre: uno
   que ordene después de `AAAAMMDD-…` congela la red de producción sin aviso (bloqueo del revisor en #228).
-- La batería mide el andar con la estación (`andado_m`; `opciones` la da en tramos `acceso`, no en `Tramo.acceso`).
 
 ## Errores que no se repiten
 - **Un filtro con referencia (rodeos, dominadas) se aplica por grupos de cerca y lejos** (bloqueo del revisor en #499):

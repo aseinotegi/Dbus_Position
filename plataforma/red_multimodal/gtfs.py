@@ -101,7 +101,7 @@ def leer_trazados(ruta_zip, ids):
     return {sid: [[round(a, 5), round(b, 5)] for _n, a, b in sorted(v)] for sid, v in puntos.items()}
 
 
-def leer(ruta_zip, dia: date, dentro, medianoche_al_final=False):
+def leer(ruta_zip, dia: date, dentro, medianoche_al_final=False, lineas=None):
     """Viajes que circulan ``dia`` (incluidos los nocturnos del día anterior que pasan de las 24:00).
 
     ``medianoche_al_final``: el feed escribe «00:00» en vez de «24:00» los viajes que arrancan a medianoche al final
@@ -110,6 +110,10 @@ def leer(ruta_zip, dia: date, dentro, medianoche_al_final=False):
     ``dentro(lat, lon)`` decide qué paradas pertenecen a la zona. Devuelve
     (paradas, rutas, viajes): paradas {stop_id: {...}}, rutas {route_id: {...}},
     viajes [{'trip_id', 'route_id', 'destino', 'paradas': [stop_id], 'llegadas': [s], 'salidas': [s]}].
+
+    ``lineas`` (opcional, un dict): se llena con {stop_id: {route_id}} de las paradas de la zona por las que pasa
+    algún viaje del feed, circule o no ``dia`` (#520: la ficha de una parada sin servicio ese día sigue sabiendo
+    qué líneas tiene). Sale de la misma lectura de ``stop_times.txt``.
     """
     with zipfile.ZipFile(ruta_zip) as zf:
         paradas = {}
@@ -133,14 +137,18 @@ def leer(ruta_zip, dia: date, dentro, medianoche_al_final=False):
         cal = calendario(zf)
         hoy = festivos.servicios_del_dia(*cal, dia)[0]
         ayer = festivos.servicios_del_dia(*cal, dia - timedelta(days=1))[0]
-        viajes = {}
+        viajes, ruta_de = {}, {}
         for t in filas(zf, 'trips.txt'):
             sid = t.get('service_id')
+            if lineas is not None and t.get('route_id'):
+                ruta_de[t['trip_id']] = t['route_id']
             if sid in hoy or sid in ayer:
                 viajes[t['trip_id']] = {'route_id': t.get('route_id'), 'destino': t.get('trip_headsign', ''),
                                         'hoy': sid in hoy, 'ayer': sid in ayer, 'paradas': [],
                                         'shape': t.get('shape_id') or None}
         for st in filas(zf, 'stop_times.txt'):
+            if lineas is not None and st.get('stop_id') in paradas and (r := ruta_de.get(st.get('trip_id'))):
+                lineas.setdefault(st['stop_id'], set()).add(r)
             v = viajes.get(st.get('trip_id'))
             if v is None:
                 continue
