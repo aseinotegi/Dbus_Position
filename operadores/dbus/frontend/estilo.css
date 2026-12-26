@@ -1760,3 +1760,6 @@ p.vj-paradas { padding: 3px 0; }
 .vj-paradas ol li::before { content: ""; position: absolute; left: -25px; top: 50%; width: 4px; height: 4px; margin-top: -2px; border-radius: 50%; background: #fff; }
 @media (prefers-reduced-motion: reduce) { .vj-paradas summary::after { transition: none; } }
 .adv-det:has(.vj-crono) { padding-bottom: 8px; }
+/* #520: el aviso de horarios sin publicar dentro de Tus paradas, y en la ficha de parada sin el margen de los <p> del popup de Leaflet */
+.llegadas li.aviso-vigencia { display: block; padding: 0 0 8px; }
+.parada-card .vl-aviso-dia { margin: 10px 0 0; }

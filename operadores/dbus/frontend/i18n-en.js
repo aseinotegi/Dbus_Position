@@ -29,7 +29,8 @@ const EN = {
   'Sin conexión con el servidor': 'No connection to the server',
   // Avisos de los operadores
   'Avisos': 'Service alerts', '1 aviso': '1 alert', '{n} avisos': '{n} alerts', 'Más información': 'More information',
-  'Hay avisos del operador': 'The operator has posted alerts', 'con avisos': 'with alerts',
+  'con avisos': 'with alerts',
+  'Hay avisos': 'There are alerts',
   // Tiempos
   /* #317 */ 'lun.': 'Mon', 'mar.': 'Tue', 'mié.': 'Wed', 'jue.': 'Thu', 'vie.': 'Fri', 'sáb.': 'Sat', 'dom.': 'Sun', 'ahora': 'now', 'Pasando': 'Arriving', 'en directo': 'live', 'horario': 'scheduled', 'con retraso': 'delayed', 'adelantado': 'early',
   /* #317, la franja separa lo grabado de lo de ahora */ 'Buses del mapa grabados el {dia} a las {hora} (×{ritmo})': 'Map buses recorded on {dia} at {hora} (×{ritmo})', 'Horas y viajes de ahora': 'Current times and trips',

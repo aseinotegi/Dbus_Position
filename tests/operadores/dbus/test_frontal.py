@@ -415,7 +415,8 @@ class TestPagina(unittest.TestCase):
         paradas = (FRONTAL / 'paradas.js').read_text(encoding='utf-8')
         for tarjeta in ('htmlParadaPlataforma', 'htmlParada'):
             self.assertIn('htmlAvisosTarjeta(avisosParada(', funcion(tarjeta, paradas, '\n  }\n'), tarjeta)
-        self.assertIn("l.grupo !== 'renfe'", funcion('htmlParadaPlataforma', paradas, '\n  }\n'), 'un ascensor de Loiola no sale en Donostia')
+        self.assertIn('lineasDeParada(d)', funcion('htmlParadaPlataforma', paradas, '\n  }\n'))
+        self.assertIn("l.grupo !== 'renfe'", js.split('export const lineasDeParada')[1].split('\n')[0], 'un ascensor de Loiola no sale en Donostia')
         lista = funcion('htmlListaAvisos', fin='\n}\n')
         self.assertIn('esc(textoAviso(a))', lista, 'el texto del operador se escapa')
         self.assertIn('rel="noopener"', lista)

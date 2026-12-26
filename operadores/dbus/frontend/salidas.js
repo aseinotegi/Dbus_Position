@@ -95,13 +95,27 @@ export function htmlListaAvisos(lista) {
       ? ` · <a href="${esc(url)}" target="_blank" rel="noopener">${t('Más información')}</a>` : ''}</small></li>`;
   }).join('')}</ul>`;
 }
-// En la ficha de la línea, a la vista; en la tarjeta de parada, plegados (que no tapen lo que falta)
+// En la ficha de la línea, a la vista; en la tarjeta de parada, plegados (que no tapen lo que falta), salvo el nuestro de horarios sin
+// publicar (#520), que es corto y va abierto en una línea, como el festivo estimado (una vez aunque lo den varias líneas)
+export const esAvisoVigencia = (a) => a.fuente === 'garaiz';
+const textosVigencia = (lista) => [...new Set(lista.filter(esAvisoVigencia).map(textoAviso))];
 export const htmlAvisosFicha = (lista) => (lista.length ? `<section class="avisos" aria-label="${t('Avisos')}"><h2 class="vl-titulo">⚠ ${t('Avisos')}</h2>${htmlListaAvisos(lista)}</section>` : '');
-export const htmlAvisosTarjeta = (lista) => (lista.length ? `<details class="avisos-tarjeta"><summary>⚠ ${lista.length === 1 ? t('1 aviso') : t('{n} avisos', { n: lista.length })}</summary>${htmlListaAvisos(lista)}</details>` : '');
+export function htmlAvisosTarjeta(lista) {
+  const resto = lista.filter((a) => !esAvisoVigencia(a));
+  return textosVigencia(lista).map((x) => `<p class="vl-aviso-dia">${esc(x)}</p>`).join('')
+    + (resto.length ? `<details class="avisos-tarjeta"><summary>⚠ ${resto.length === 1 ? t('1 aviso') : t('{n} avisos', { n: resto.length })}</summary>${htmlListaAvisos(resto)}</details>` : '');
+}
+// En Tus paradas (dentro de su lista de salidas), solo el de horarios sin publicar
+export const htmlVigenciaTus = (lista) => textosVigencia(lista).map((x) => `<li class="aviso-vigencia"><p class="vl-aviso-dia">${esc(x)}</p></li>`).join('');
 // Avisos de una línea (por operador o por grupo: las tarjetas de parada traen el grupo) y de una parada
 export const avisosDeLinea = (avisos, op, linea) => avisos.filter((a) => (a.operador === op || a.grupo === op) && a.lineas.includes(linea));
+// `lineas`: [grupo, línea, operador]. Con el operador, por operador: el grupo «urbano» es de varios y la L1 de Eibar no es la de Zarautz
 export const avisosDeParada = (avisos, ids, lineas) => avisos.filter((a) => a.paradas.some((p) => ids.includes(p))
-  || lineas.some(([g, l]) => a.grupo === g && a.lineas.includes(l)));
+  || lineas.some(([g, l, op]) => a.lineas.includes(l) && (op && a.operador ? a.operador === op : a.grupo === g)));
+// Las líneas de una parada para buscar sus avisos (#520): todas las que pasan por ella (`lineas_parada`), aunque no tengan salidas
+// próximas, que es cuando más falta hace el aviso; sin el campo, las que salen. Renfe da sus avisos de línea con la estación solo en
+// el texto («LOIOLA. Ascensores…»): en cada estación, solo los suyos (por parada)
+export const lineasDeParada = (d) => (d.lineas_parada || d.lineas || []).filter((l) => l.grupo !== 'renfe').map((l) => [l.grupo, l.linea, l.operador_id]);
 // #500: un festivo que el operador no marca en su GTFS se lee con su horario de domingo (`servicio_estimado: 'festivo'` en /horario,
 // /linea y, cuando llegue, /parada y /planificar, arriba o en cada línea o tramo). Es una estimación nuestra y se dice siempre
 export const esFestivoEstimado = (...xs) => xs.flat().some((x) => x?.servicio_estimado === 'festivo');

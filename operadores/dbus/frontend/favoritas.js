@@ -220,7 +220,7 @@ export function crearFavoritas({ estado, L, mapa, vl, lm, fuera }) {
     return `<article class="tl">
       <div class="tl-cab"><button class="tl-ficha" data-operador="${esc(l.operador)}" data-linea="${esc(l.linea)}" aria-label="${t('Ficha de la línea {l}', { l: esc(l.linea) })}${avisosLinea(l.operador, l.linea).length ? `, ${t('con avisos')}` : ''}">
           <span class="placa-linea" style="${esc(estiloPlaca(colorLinea(l)))}">${esc(l.linea)}</span>${avisosLinea(l.operador, l.linea).length
-            ? `<span class="tl-aviso" title="${t('Hay avisos del operador')}" aria-hidden="true">!</span>` : ''}</button>
+            ? `<span class="tl-aviso" title="${t('Hay avisos')}" aria-hidden="true">!</span>` : ''}</button>
         <button class="tl-quitar${esVista(l) ? ' tl-vista' : ''}" data-clave="${esc(claveFav(l))}" aria-label="${t(esVista(l) ? 'Quitar la {l}' : 'Quitar de favoritas la {l}', { l: esc(l.linea) })}">${esVista(l) ? '×' : '★'}</button></div>
       <div class="tl-opciones"><button class="tl-mapa" data-clave="${esc(claveFav(l))}" aria-pressed="${enMapa}" aria-label="${t('Línea {l} en el mapa', { l: esc(l.linea) })}">${CASILLA}${t('En el mapa')}</button>
         <button class="tl-completo" data-clave="${esc(claveFav(l))}" aria-pressed="${completo}" aria-label="${t('Recorrido completo de la línea {l}', { l: esc(l.linea) })}">${CASILLA}${t('Recorrido completo')}</button></div>

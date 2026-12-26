@@ -8,6 +8,7 @@ import { GRUPOS, GLIFO } from './paradas.js';
 import { htmlSalidasCerca, minutosAPie, ponerSalidas } from './cerca.js';
 import { quitarElemento, restaurarElemento } from './favoritas.js';
 import { htmlNotaVacia, enfocarTrasQuitar } from './favoritos.js';
+import { avisosDeParada, lineasDeParada, htmlVigenciaTus } from './salidas.js';
 
 export const MAX_PARADAS = 8;
 export const CLAVE_PARADAS = 'plataforma.paradas';
@@ -94,7 +95,8 @@ export function crearTusParadas({ estado, paradas, avisoBreve, etiquetaSalida, r
   async function pedirSalidas(p, i, mia) {
     try {
       const d = await paradas.salidasDe(p);
-      html[p.id] = htmlSalidasTus(d, etiquetaSalida, p.id, 'favoritos');
+      // #520: el aviso de horarios sin publicar, encima de las salidas (también sin ninguna)
+      html[p.id] = htmlVigenciaTus(avisosDeParada(estado.avisos || [], p.ids || [p.id], lineasDeParada(d))) + htmlSalidasTus(d, etiquetaSalida, p.id, 'favoritos');
       alSalidas?.(p.id, d);
     } catch { html[p.id] ||= `<li class="sin-pasos">${t('Sin datos ahora')}</li>`; }
     const ul = $(`#tus-salidas-${i}`);
