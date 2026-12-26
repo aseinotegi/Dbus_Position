@@ -7,6 +7,15 @@ Lo que hacemos cada día, con sus cifras y decisiones. Lo más reciente, arriba.
 [CHANGELOG.md](../CHANGELOG.md); pendientes y oportunidades en [oportunidades.md](oportunidades.md); calendario en
 [plan-maestro.md](plan-maestro.md).
 
+## 25/12/2026 — Ir: el detalle del viaje, como una cronología limpia (0.105.3, #554)
+
+- **#553 / #554 (0.105.3).** frontend-cerca.
+  - `viaje.js` (`htmlDetalle` reescrito), `planifica.js`, `estilo.css` e i18n EU/EN. 12 pruebas nuevas en `test_frontal_detalle_553.py`, más las adaptadas de #203, #368, #480 y #486. «Falla antes» en verde (ejecución 51762131102).
+  - Probador. Primera vuelta CAMBIOS: un bus medía 559 px de fila más detalle frente a los 328 visibles con la media hoja (#439). Segunda vuelta APTO: un bus 380 px, con la llegada a la vista; bus + bus 565; tren 379.
+  - Se mantienen la media hoja (#439) y «Menos a pie» (#486). Sin «+N min» en el retraso: la app no da cifras de retraso desde el 9/12.
+  - Propuestas aparcadas por la congelación: reservar la línea de «Hora de salir pasada» solo cuando haga falta, y el hueco en ordenador.
+  - El humo «viaje largo a Oñati» falla de vez en cuando en la batería entera bajo carga. Ejecutado solo, 0 fallos en 8, igual en la rama que en main.
+
 ## 23/12/2026 — Vigía de contenedores que avisa por correo (0.105.2, #549)
 
 - **#547 / #549 (0.105.2).** operacion.

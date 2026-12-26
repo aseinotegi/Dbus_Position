@@ -1,8 +1,8 @@
 /* «¿A dónde vas?» (#203): lo puro de programar una salida. El momento que se pide (Ahora, +30 min, +1 h o un día y una
    hora), las horas de madrugada (el planificador da 24:21, 25:03… del día de servicio), la fila y el detalle de cada
    opción y la nota honesta, calculada con las opciones que se enseñan. Sin DOM ni Leaflet: se prueba en Node. */
-import { esc, color, metros, oido } from './util.js';
-import { estiloPlaca, esFestivoEstimado, textoFestivoEstimado } from './salidas.js';
+import { esc, color, metros, oido, fondoLegible, svgExtremo } from './util.js';
+import { estiloPlaca, esFestivoEstimado, textoFestivoEstimado, etiquetaSalida } from './salidas.js';
 import { textoDia, relojMadrid, ZONA } from './horarios.js';
 import { esAprox, htmlAprox } from './carga.js';
 
@@ -293,20 +293,66 @@ export function desplazarALista({ cuerpo, nota = null, notaFin = null, fila, zoo
   if (fila - nota + 4 * z <= FILA_CERCA) return (nota - cuerpo) / z - 4;
   return ((notaFin ?? fila) - cuerpo) / z;
 }
-// El itinerario de una opción, paso a paso, y «Ver en el mapa»
-export function htmlDetalle(it, destino, aprox = false, momento = null) {
-  const hora = horas(momento?.hora ?? it.salida);
-  const tras = (k, antes) => { const a = it.tramos[k - 1]; return marcaAprox(!!a && a.tipo !== 'pie' && !esAcceso(a) && horaAprox(a, a.llegada, momento), antes); };     // bajar del tren
-  const pasos = (it.tramos || []).map((x, k) => (esAcceso(x)
-    ? `<li class="adv-pie adv-acceso"><span class="adv-h">${hora(x.salida)}${tras(k, '')}</span><span>${esc(t(x.accion === 'salir' ? '{n} min · salir de la estación'
-      : '{n} min · bajar al andén', { n: minutosAcceso(x) }))}</span></li>`
-    : x.tipo === 'pie'
-    ? `<li class="adv-pie"><span class="adv-h">${pieIncierto(x, k, aprox) ? '' : hora(x.salida) + tras(k, '')}</span><span>${pieIncierto(x, k, aprox) ? esc(t('A pie'))
-      : `${esc(t('{n} min a pie', { n: Math.max(1, Number(x.minutos) || 0) }))} · ${metros(x.metros)}`} → ${esc(x.hasta.nombre)}</span></li>`
-    : `<li class="adv-bus"><span class="adv-h">${hora(x.salida)}${tras(k, '') || marcaAprox(horaAprox(x, x.salida, momento), '')}</span><span>${placa(x)} ${esc(t('hacia {d}', { d: x.destino_linea }))}
-        <small>${esc(x.desde.nombre)} → ${esc(x.hasta.nombre)} · ${esc(x.paradas === 1 ? t('1 parada') : t('{n} paradas', { n: x.paradas }))} · ${esc(x.operador)}</small>${etiqueta(!!x.tiempo_real)}</span></li>`)).join('');
-  const fin = aprox && !tramosVehiculo(it).length ? '' : hora(it.llegada) + marcaAprox(llegadaAprox(it, momento), '');     // andando desde ±5 km, la llegada tampoco se sabe
-  return `<ol class="adv-pasos">${pasos}<li class="adv-fin"><span class="adv-h">${fin}</span><span>${esc(destino)}</span></li></ol>
+// #553 (dirección): el detalle de una opción es una cronología limpia, como Google Maps con lo de Garaiz. Arriba, la duración, la
+// llegada y las fichas del recorrido (andar 19 › [13] › andar 5); debajo, una cosa por fila con la hora a la derecha: la salida, cada
+// paseo («Camina 19 min (1,3 km)»), cada vehículo con una barra de su color de la parada de subida a la de bajada (dentro, línea y
+// sentido, si es en directo, con retraso o según horario y «en N min»; las paradas que se pasan, plegadas) y la llegada. El raíl
+// repite el dibujo del mapa: punteado gris a pie, color de la línea en el vehículo, ● salida y ■ destino. Sin operador (lo dicen la
+// placa y el color), sin «otras salidas». Desde la zona aproximada, sin lo que sale del paseo inventado (Q43). Nada se repite (probador):
+// la fila de la opción, abierta, se queda en su ⌄ (CSS) y la cabecera da duración y llegada; un paseo de RELLENO_M o menos y 1 min
+// o menos (cruzar a la parada de al lado) no lleva fila ni ficha. El acceso a las estaciones, siempre
+export const EN_MIN_MAX = 60, RELLENO_M = 50;
+export const relleno = (x) => x?.tipo === 'pie' && !esAcceso(x) && Number(x.metros) < RELLENO_M && (Number(x.minutos) || 0) <= 1;
+// «en 23 min» o «ahora», solo si sale dentro de EN_MIN_MAX; pasado o lejos, nada. Caduca: planifica.js lo repinta con la revisión
+export const textoFalta = (h, momento = null, ya = relojMadrid()) => { const f = faltaHasta(h, momento, ya);
+  return f < 0 || f > EN_MIN_MAX ? '' : f === 0 ? t('ahora') : t('en {n} min', { n: f }); };
+const PIE = '<svg class="vj-pie" viewBox="0 0 24 24" aria-hidden="true"><circle cx="13.5" cy="4" r="2.2"/><path d="M12.5 8 10 15l3.5 3v4M10.5 15l-2.5 7M12.5 8l4 4M12.5 8 8.5 10.5V14"/></svg>';
+const dist = (m) => metros(Math.round(m / 10) * 10).replace(' ', '\u00a0');     // 996 m es «1,0 km», no «1000 m»
+const textoPie = (x, k, aprox) => { const n = Math.max(1, Number(x.minutos) || 0), m = Number(x.metros) > 0 ? dist(x.metros) : '';
+  return pieIncierto(x, k, aprox) ? t('A pie') : m ? t('Camina {n} min ({m})', { n, m }) : t('Camina {n} min', { n }); };
+function fichas(it, aprox, cola = '') {
+  const f = (it.tramos || []).flatMap((x, k) => (esAcceso(x) ? [] : x.tipo !== 'pie' ? [placa(x)]
+    : pieIncierto(x, k, aprox) ? [`<span class="vj-ficha">${PIE}<span class="sr">${esc(t('A pie'))}</span></span>`]
+      : !relleno(x) || !tramosVehiculo(it).length ? [`<span class="vj-ficha">${PIE}<span aria-hidden="true">${Math.max(1, Number(x.minutos) || 0)}</span><span class="sr">${
+        esc(t('{n} min a pie', { n: Math.max(1, Number(x.minutos) || 0) }))}</span></span>`] : []));
+  return `<p class="vj-fichas">${f.join('<span class="vj-tras" aria-hidden="true">›</span>')}${cola}</p>`;
+}
+const fila = (clase, nombre, h, marca = '') => `<li class="vj-punto ${clase}">${marca}<span class="vj-nombre">${esc(nombre)}</span><span class="vj-h">${h}</span></li>`;
+const minTramo = (x) => Math.max(0, aMin(x.llegada) - aMin(x.salida));
+function paradasPlegadas(x) {
+  const n = Number(x.paradas) || 0, m = minTramo(x), txt = esc(n === 1 ? t('1 parada ({m} min)', { m }) : t('{n} paradas ({m} min)', { n, m }));
+  const lista = Array.isArray(x.intermedias) ? x.intermedias.filter((p) => typeof p?.nombre === 'string' && p.nombre) : [];
+  if (!lista.length) return n > 0 ? `<p class="vj-paradas">${txt}</p>` : '';
+  return `<details class="vj-paradas"><summary>${txt}</summary><ol>${lista.map((p) => `<li>${esc(p.nombre)}</li>`).join('')}</ol></details>`;
+}
+export function htmlDetalle(it, destino, aprox = false, momento = null, origen = '', ya = relojMadrid()) {
+  const hora = horas(momento?.hora ?? it.salida), tramos = it.tramos || [], v = tramosVehiculo(it), andando = !v.length;
+  // #553: «23 min · Llegada 11:27» en una línea y debajo las fichas; la fila abierta se queda en su ⌄ (CSS), sin repetir la salida.
+  // «Hora de salir pasada» va a la derecha de las fichas, siempre en su sitio y oculta (`.vj-pasada`; planifica.js la enciende): aparece sin mover nada (#247)
+  const llega = aprox && andando ? '' : hora(it.llegada) + marcaAprox(llegadaAprox(it, momento));     // andando desde ±5 km, la llegada tampoco se sabe
+  const linea = [aprox ? '' : `<span class="vj-min">${textoDuracion(it.duracion_min)}</span>`, llega ? `<span class="vj-llega">${t('Llegada {h}', { h: llega })}</span>` : '']
+    .filter(Boolean).join('<span class="vj-sep" aria-hidden="true"> · </span>');
+  const cab = `<div class="vj-cab">${linea ? `<p class="vj-dura">${linea}</p>` : ''}${fichas(it, aprox, andando ? '' : `<span class="vj-pasada" aria-hidden="true">${esc(t('Hora de salir pasada'))}</span>`)}</div>${
+    esFestivoEstimado(it, tramos) ? `<p class="vj-aviso">${esc(t('Festivo, horario estimado'))}</p>` : ''}`;
+  const alcance = textoAlcance(it);
+  const filas = tramos.map((x, k) => {
+    if (esAcceso(x)) return `<li class="adv-pie adv-acceso">${esc(t(x.accion === 'salir' ? '{n} min · salir de la estación' : '{n} min · bajar al andén', { n: minutosAcceso(x) }))}</li>`;
+    if (x.tipo === 'pie') {
+      const sale = k === 0 ? fila('vj-origen', origen || t('Salida'), pieIncierto(x, k, aprox) ? '' : hora(x.salida), `<span class="vj-marca">${svgExtremo('origen')}</span>`) : '';
+      return !relleno(x) || pieIncierto(x, k, aprox) || andando ? `${sale}<li class="adv-pie">${esc(textoPie(x, k, aprox))}</li>` : sale;
+    }
+    const en = textoFalta(x.salida, momento, ya);
+    const estado = etiquetaSalida({ tiempo_real: x.tiempo_real, retraso_s: Number.isFinite(x.retraso_salida_min) ? x.retraso_salida_min * 60 : null });
+    return `<li class="adv-bus" style="--c:${esc(fondoLegible(colorTramo(x)))}">
+      <div class="vj-sube"><span class="vj-nombre">${esc(x.desde.nombre)}</span><span class="vj-h vj-h-grande">${hora(x.salida)}${marcaAprox(horaAprox(x, x.salida, momento))}</span></div>
+      <div class="vj-dentro"><p class="vj-linea">${placa(x)} <span>${esc(t('hacia {d}', { d: x.destino_linea }))}</span></p>
+        <p class="vj-estado">${estado}${en ? `<span class="vj-en" data-h="${esc(x.salida)}">${en}</span>` : ''}</p>${
+        alcance && x === v[0] ? `<p class="vj-alcance">${esc(alcance)}</p>` : ''}</div>
+      ${paradasPlegadas(x)}
+      <div class="vj-baja"><span class="vj-nombre">${esc(x.hasta.nombre)}</span><span class="vj-h">${hora(x.llegada)}${marcaAprox(horaAprox(x, x.llegada, momento))}</span></div></li>`;
+  }).join('');
+  const fin = llega && hora(it.llegada) + marcaAprox(llegadaAprox(it, momento));     // «(+1 día)», si toca, ya lo lleva la cabecera
+  return `${cab}<ol class="adv-pasos vj-crono">${filas}${fila('adv-fin', destino, fin, `<span class="vj-marca">${svgExtremo('destino')}</span>`)}</ol>
     <button type="button" class="boton-borde adv-ver">${t('Ver en el mapa')}</button>`;
 }
 // La nota honesta sale de las opciones que se enseñan: sin tiempo real en ninguna, lo dice; con parte, dice cuáles lo llevan.
